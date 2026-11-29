@@ -63,6 +63,8 @@ function verAjustes() {
 
     // Horas anuales de la persona (solo si se le enseñan las horas); se rellena al cargar los datos
     const bloqueHoras = el("div", { class: "ajustes-horas" });
+    // Segundo calendario (la pareja): solo aparece si se puede usar
+    const bloquePareja = el("div", { class: "ajustes-pareja" });
     // Google Calendar (cada persona vincula el suyo; solo aparece si está configurado)
     const bloqueGoogle = el("div", { class: "ajustes-google" });
     // Avisos (notificaciones push) con su interruptor
@@ -77,6 +79,7 @@ function verAjustes() {
         el("p", { class: "admin-nota", text: "Se guarda en este dispositivo. \"Según el sistema\" sigue el modo claro u oscuro de tu móvil u ordenador." }),
         el("div", { class: "opciones-tema" }, botones),
         bloqueHoras,
+        bloquePareja,
         bloqueGoogle,
         bloquePush,
         el("h3", { class: "grupo-titulo", text: "Información legal" }),
@@ -86,6 +89,7 @@ function verAjustes() {
             el("a", { href: "terminos.html", target: "_blank", rel: "noopener", text: "Términos y condiciones" }))
     );
     if (typeof pintarHorasAnualesAjustes === "function") pintarHorasAnualesAjustes(bloqueHoras);
+    if (typeof pintarParejaAjustes === "function") pintarParejaAjustes(bloquePareja);
     if (typeof pintarGoogleAjustes === "function") pintarGoogleAjustes(bloqueGoogle);
     if (typeof pintarPushAjustes === "function") pintarPushAjustes(bloquePush);
 }

@@ -108,11 +108,12 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
         return;
     }
 
-    // En modo edición, tocar un día de tu calendario abre el selector de turnos
+    // En modo edición, tocar un día de tu calendario abre el selector de turnos (o el de la pareja, si estás editando ese)
     if (modoEdicion) {
         const mio = obtenerEmpleadoActual();
         if (mio && mio.id === empleadoId) {
-            abrirSelectorTurno(fechaISO);
+            if (typeof modoPareja !== "undefined" && modoPareja) abrirSelectorPareja(fechaISO);
+            else abrirSelectorTurno(fechaISO);
             return;
         }
     }
@@ -138,6 +139,9 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
     const miFicha = obtenerEmpleadoActual();
     const otraPersona = miFicha && miFicha.id === empleado.id ? otraPersonaDe(empleado) : null;
     const verOtra = otraPersona ? infoOtraPersona(fechaISO, otraPersona) : null;
+    // Si has activado el segundo calendario (la pareja), también su turno de ese día
+    const esMio = !!miFicha && miFicha.id === empleado.id;
+    const verPareja = esMio && !otraPersona && parejaActivaPara(empleado) ? infoPareja(fechaISO, empleado) : null;
 
     const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia " + info.clase, role: "dialog", "aria-label": "Detalle del día", "data-fecha": fechaISO, "data-emp": empleadoId },
         el("div", { class: "detalle-cabecera" },
@@ -158,6 +162,15 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
             el("span", { class: "detalle-etiqueta", text: "Origen" }),
             textoOrigen(info)
         ),
+        esMio && typeof crearLineaHorasFicha === "function" ? crearLineaHorasFicha(fechaISO, empleado) : null,
+        verPareja
+            ? el("p", { class: "detalle-linea" },
+                el("span", { class: "detalle-etiqueta", text: parejaConfig.nombre }),
+                verPareja.vacio
+                    ? el("span", { text: "Sin turno" })
+                    : el("span", { class: "badge-turno " + verPareja.clase, style: verPareja.estilo || null, text: `${verPareja.codigo} · ${verPareja.texto}` })
+              )
+            : null,
         verOtra
             ? el("p", { class: "detalle-linea" },
                 el("span", { class: "detalle-etiqueta", text: otraPersona.nombre }),
@@ -198,6 +211,13 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
                 text: "Editar este día",
                 // setTimeout: así el mismo clic no cierra al instante el selector recién abierto
                 onclick: () => { activarModoEdicion(); setTimeout(() => abrirSelectorTurno(fechaISO), 0); }
+            })
+            : null,
+        verPareja && puedeEditarDesdeFicha(empleado)
+            ? el("button", {
+                type: "button", class: "btn-secundario btn-ancho btn-editar-ficha",
+                text: `Editar «${parejaConfig.nombre}» este día`,
+                onclick: () => { activarModoEdicion(); modoPareja = true; pintarBarraEdicion(); setTimeout(() => abrirSelectorPareja(fechaISO), 0); }
             })
             : null
     );

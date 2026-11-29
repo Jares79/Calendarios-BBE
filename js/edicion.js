@@ -3,6 +3,7 @@
 // Cada persona solo puede editar el suyo (lo garantiza la base de datos); los demás ven tus cambios.
 
 let modoEdicion = false;
+let modoPareja = false;   // editando el segundo calendario (la pareja) en lugar del propio
 
 // --- Aviso breve en pantalla ---
 let temporizadorAviso = null;
@@ -35,6 +36,7 @@ function activarModoEdicion() {
     }
 
     modoEdicion = true;
+    modoPareja = false;
     document.body.classList.add("modo-edicion");
     pintarBarraEdicion();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -43,6 +45,7 @@ function activarModoEdicion() {
 function terminarModoEdicion() {
     if (typeof terminarModoCambio === "function") terminarModoCambio();
     modoEdicion = false;
+    modoPareja = false;
     document.body.classList.remove("modo-edicion");
     const barra = document.getElementById("barraEdicion");
     if (barra) barra.remove();
@@ -54,13 +57,25 @@ function pintarBarraEdicion() {
     let barra = document.getElementById("barraEdicion");
     if (barra) barra.remove();
 
-    barra = el("div", { id: "barraEdicion", class: "barra-edicion" },
+    // Si has activado el segundo calendario (la pareja), la barra deja elegir cuál de los dos se edita
+    const mio = obtenerEmpleadoActual();
+    const conPareja = !!mio && parejaActivaPara(mio);
+    if (!conPareja) modoPareja = false;
+    const cambiarA = (pareja) => { modoPareja = pareja; ocultarDetalleDia(); pintarBarraEdicion(); };
+    const selector = conPareja
+        ? el("div", { class: "selector-calendario", role: "group", "aria-label": "Qué calendario editar" },
+            el("button", { type: "button", class: modoPareja ? "" : "elegido", "aria-pressed": modoPareja ? "false" : "true", text: "Mi calendario", onclick: () => cambiarA(false) }),
+            el("button", { type: "button", class: modoPareja ? "elegido" : "", "aria-pressed": modoPareja ? "true" : "false", text: parejaConfig.nombre, onclick: () => cambiarA(true) }))
+        : null;
+
+    barra = el("div", { id: "barraEdicion", class: "barra-edicion" + (modoPareja ? " barra-pareja" : "") },
         el("div", { class: "barra-edicion-texto" },
-            el("strong", { text: "Editando tu calendario" }),
-            el("span", { text: "Toca un día para cambiar su turno" })
+            el("strong", { text: modoPareja ? `Editando «${parejaConfig.nombre}»` : "Editando tu calendario" }),
+            el("span", { text: modoPareja ? "Toca un día para ponerle un turno (no suma horas)" : "Toca un día para cambiar su turno" }),
+            selector
         ),
         el("div", { class: "barra-edicion-acciones" },
-            el("button", { type: "button", class: "btn-secundario", text: "Varios días", onclick: abrirEditorRango }),
+            el("button", { type: "button", class: "btn-secundario", text: "Varios días", onclick: () => (modoPareja ? abrirEditorRangoPareja() : abrirEditorRango()) }),
             el("button", { type: "button", text: "Listo", onclick: terminarModoEdicion })
         )
     );
@@ -337,4 +352,328 @@ async function guardarTurnosEnServidor(empleado, subir, borrar, limpiarHoras, po
         await guardarHorasDia(empleado, ponerHoras, true);
     }
     return { fallo: null };
+}
+
+
+// ======================================================================
+// SEGUNDO CALENDARIO (la pareja, fase 21)
+// Escrito a mano y privado (solo lo ve su dueño). Se puede usar cualquier turno de BBE o turnos propios
+// (nombre, letra y color). Es solo una referencia visual: nunca suma horas ni cuenta para nada más.
+// ======================================================================
+
+function mensajeErrorPareja(error, data) {
+    if (error && (error.code === "PGRST202" || error.code === "42883" || error.status === 404)) {
+        return "Falta activar el calendario de la pareja en el servidor (SQL de la fase 21).";
+    }
+    if (data && data.motivo === "datos_invalidos") return "Algún dato no es válido.";
+    if (data && data.motivo === "demasiados") return "Ya tienes el máximo de 12 turnos propios.";
+    return "No se pudo guardar. Inténtalo de nuevo.";
+}
+
+const COLORES_PROPIOS = ["#8e44ad", "#16a085", "#d35400", "#2980b9", "#c0392b", "#7f8c8d", "#27ae60", "#f39c12"];
+
+// Rejilla de turnos para la pareja: todos los de BBE y, después, los propios
+function crearRejillaPareja(alElegir, seleccionado) {
+    const deBBE = Object.entries(TURNOS).map(([codigo, t]) =>
+        el("button", {
+            type: "button",
+            class: "opcion-turno " + t.clase + (codigo.length > 1 ? " largo" : "") + (codigo === seleccionado ? " elegido" : ""),
+            "data-codigo": codigo,
+            "aria-pressed": codigo === seleccionado ? "true" : "false",
+            onclick: () => alElegir(codigo)
+        },
+            el("span", { class: "opcion-letra", text: codigo }),
+            el("span", { class: "opcion-nombre", text: t.texto })
+        ));
+    const propios = [...parejaTurnos.values()]
+        .sort((x, y) => x.codigo.localeCompare(y.codigo, undefined, { numeric: true }))
+        .map(t => {
+            const texto = textoSobre(t.color);
+            return el("button", {
+                type: "button",
+                class: "opcion-turno propio" + (t.letra.length > 1 ? " largo" : "") + (t.codigo === seleccionado ? " elegido" : ""),
+                style: `--bg:${t.color};--fg:${texto};background:${t.color};color:${texto}`,
+                "data-codigo": t.codigo,
+                "aria-pressed": t.codigo === seleccionado ? "true" : "false",
+                onclick: () => alElegir(t.codigo)
+            },
+                el("span", { class: "opcion-letra", text: t.letra }),
+                el("span", { class: "opcion-nombre", text: t.nombre })
+            );
+        });
+    return el("div", { class: "rejilla-turnos", role: "group", "aria-label": "Turnos disponibles" }, deBBE, propios);
+}
+
+// Poner o quitar el turno de la pareja en uno o varios días: [{ fecha, codigo | null }] (null = quitar)
+async function guardarParejaDias(cambios) {
+    const empleado = obtenerEmpleadoActual();
+    if (!empleado || !cambios.length) return false;
+
+    const subir = [], borrar = [];
+    const anterior = new Map();
+    cambios.forEach(({ fecha, codigo }) => {
+        anterior.set(claveExcepcion(empleado.id, fecha), parejaDias.get(claveExcepcion(empleado.id, fecha)));
+        if (codigo) subir.push({ fecha, codigo }); else borrar.push(fecha);
+    });
+
+    // Se refleja al instante y se confirma con el servidor
+    subir.forEach(r => parejaDias.set(claveExcepcion(empleado.id, r.fecha), r.codigo));
+    borrar.forEach(f => parejaDias.delete(claveExcepcion(empleado.id, f)));
+    verMiCalendario();
+
+    const { data, error } = await conEscrituraLocal(() =>
+        supabaseClient.rpc("guardar_pareja_dias", { p_subir: subir, p_borrar: borrar }));
+
+    if (error || !data || !data.ok) {
+        console.error("Error al guardar el calendario de la pareja:", error || data);
+        anterior.forEach((valor, clave) => {
+            if (valor === undefined) parejaDias.delete(clave); else parejaDias.set(clave, valor);
+        });
+        verMiCalendario();
+        mostrarToast(mensajeErrorPareja(error, data), true);
+        return false;
+    }
+    mostrarToast(cambios.length > 1 ? "Cambios guardados" : "Guardado");
+    return true;
+}
+
+// Cambiar el turno de la pareja en un día
+function abrirSelectorPareja(fechaISO) {
+    ocultarDetalleDia();
+    const empleado = obtenerEmpleadoActual();
+    if (!empleado || !parejaActivaPara(empleado)) return;
+    const info = infoPareja(fechaISO, empleado);
+    const actual = parejaDias.get(claveExcepcion(empleado.id, fechaISO)) || null;
+
+    const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": "Cambiar turno de la pareja" },
+        el("div", { class: "detalle-cabecera" },
+            el("div", { class: "detalle-textos" },
+                el("strong", { text: `${parejaConfig.nombre}: cambiar turno` }),
+                el("span", { class: "detalle-fecha", text: `${fechaLarga(fechaISO)} · ahora: ${info.vacio ? "sin turno" : info.texto}` })
+            ),
+            el("button", { type: "button", class: "btn-cerrar", "aria-label": "Cerrar", text: "×", onclick: ocultarDetalleDia })
+        ),
+        el("p", { class: "admin-nota", text: "Es solo una referencia: no suma horas." }),
+        crearRejillaPareja((codigo) => {
+            ocultarDetalleDia();
+            guardarParejaDias([{ fecha: fechaISO, codigo }]);
+        }, actual),
+        el("button", {
+            type: "button", class: "btn-secundario btn-ancho",
+            text: "Crear un turno propio",
+            // setTimeout: así el mismo clic no cierra al instante la hoja recién abierta (el clic fuera la cierra)
+            onclick: () => { ocultarDetalleDia(); setTimeout(() => abrirEditorTurnoPareja(null, () => abrirSelectorPareja(fechaISO)), 0); }
+        }),
+        el("button", {
+            type: "button", class: "btn-secundario btn-ancho btn-ciclo",
+            text: "Quitar el turno de este día",
+            disabled: actual ? null : true,
+            onclick: () => { ocultarDetalleDia(); guardarParejaDias([{ fecha: fechaISO, codigo: null }]); }
+        })
+    );
+    document.body.append(panel);
+}
+
+// Cambiar el turno de la pareja en varios días a la vez (un rango de fechas)
+function abrirEditorRangoPareja() {
+    ocultarDetalleDia();
+    const empleado = obtenerEmpleadoActual();
+    if (!empleado || !parejaActivaPara(empleado)) return;
+    const hoy = aISO(new Date());
+    let elegido = null;
+
+    const desde = el("input", { type: "date", value: hoy, "aria-label": "Desde" });
+    const hasta = el("input", { type: "date", value: hoy, "aria-label": "Hasta" });
+    const error = el("p", { class: "error-texto", role: "alert" });
+    const rejilla = el("div");
+    const pintarRejilla = () => {
+        rejilla.replaceChildren(crearRejillaPareja((codigo) => { elegido = codigo; pintarRejilla(); }, elegido));
+    };
+    pintarRejilla();
+
+    const fechasValidas = () => {
+        if (!desde.value || !hasta.value) { error.textContent = "Elige las dos fechas."; return null; }
+        if (hasta.value < desde.value) { error.textContent = "La fecha final no puede ser anterior a la inicial."; return null; }
+        const fechas = rangoFechas(desde.value, hasta.value);
+        if (fechas.length > 366) { error.textContent = "El máximo son 366 días de una vez."; return null; }
+        error.textContent = "";
+        return fechas;
+    };
+
+    const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": "Cambiar varios días de la pareja" },
+        el("div", { class: "detalle-cabecera" },
+            el("div", { class: "detalle-textos" },
+                el("strong", { text: `${parejaConfig.nombre}: varios días` }),
+                el("span", { class: "detalle-fecha", text: "Elige las fechas y el turno (no suma horas)" })
+            ),
+            el("button", { type: "button", class: "btn-cerrar", "aria-label": "Cerrar", text: "×", onclick: ocultarDetalleDia })
+        ),
+        el("div", { class: "rango-fechas" },
+            el("label", { class: "campo" }, el("span", { text: "Desde" }), desde),
+            el("label", { class: "campo" }, el("span", { text: "Hasta" }), hasta)
+        ),
+        rejilla,
+        error,
+        el("div", { class: "barra-edicion-acciones" },
+            el("button", {
+                type: "button", text: "Aplicar turno",
+                onclick: () => {
+                    const fechas = fechasValidas();
+                    if (!fechas) return;
+                    if (!elegido) { error.textContent = "Elige un turno."; return; }
+                    ocultarDetalleDia();
+                    guardarParejaDias(fechas.map(fecha => ({ fecha, codigo: elegido })));
+                }
+            }),
+            el("button", {
+                type: "button", class: "btn-secundario", text: "Quitar turnos",
+                onclick: () => {
+                    const fechas = fechasValidas();
+                    if (!fechas) return;
+                    ocultarDetalleDia();
+                    guardarParejaDias(fechas.map(fecha => ({ fecha, codigo: null })));
+                }
+            })
+        )
+    );
+    document.body.append(panel);
+}
+
+// Crear (codigo = null) o modificar un turno propio. alTerminar se llama al guardar o borrar.
+function abrirEditorTurnoPareja(codigo, alTerminar) {
+    ocultarDetalleDia();
+    const existente = codigo ? parejaTurnos.get(codigo) : null;
+    const nombre = el("input", { type: "text", maxlength: "24", placeholder: "Ej: Mañana larga", "aria-label": "Nombre del turno" });
+    const letra = el("input", { type: "text", maxlength: "2", placeholder: "Ej: ML", class: "input-corto", "aria-label": "Letra del turno (1 o 2 caracteres)" });
+    const color = el("input", { type: "color", "aria-label": "Color del turno" });
+    nombre.value = existente ? existente.nombre : "";
+    letra.value = existente ? existente.letra : "";
+    color.value = existente ? existente.color : COLORES_PROPIOS[parejaTurnos.size % COLORES_PROPIOS.length];
+    const error = el("p", { class: "error-texto", role: "alert" });
+
+    const guardar = async () => {
+        const n = nombre.value.trim(), l = letra.value.trim().toUpperCase();
+        if (!n) { error.textContent = "Ponle un nombre al turno."; return; }
+        if (!l) { error.textContent = "Ponle una letra (1 o 2 caracteres)."; return; }
+        error.textContent = "";
+        const { data, error: fallo } = await supabaseClient.rpc("guardar_pareja_turno",
+            { p_codigo: codigo, p_nombre: n, p_letra: l, p_color: color.value });
+        if (fallo || !data || !data.ok) {
+            error.textContent = mensajeErrorPareja(fallo, data);
+            return;
+        }
+        const clave = data.codigo || codigo;
+        parejaTurnos.set(clave, { codigo: clave, nombre: n, letra: l, color: color.value });
+        ocultarDetalleDia();
+        refrescarCalendarioPropio();
+        mostrarToast("Turno guardado");
+        if (alTerminar) setTimeout(alTerminar, 0);
+    };
+
+    const borrar = async () => {
+        if (!confirm(`¿Borrar el turno «${existente.nombre}»? Los días de ${parejaConfig.nombre} que lo usan se quedarán sin turno.`)) return;
+        const { data, error: fallo } = await supabaseClient.rpc("borrar_pareja_turno", { p_codigo: codigo });
+        if (fallo || !data || !data.ok) { error.textContent = mensajeErrorPareja(fallo, data); return; }
+        parejaTurnos.delete(codigo);
+        for (const [clave, valor] of [...parejaDias]) if (valor === codigo) parejaDias.delete(clave);
+        ocultarDetalleDia();
+        refrescarCalendarioPropio();
+        mostrarToast("Turno borrado");
+        if (alTerminar) setTimeout(alTerminar, 0);
+    };
+
+    const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": existente ? "Modificar turno propio" : "Crear turno propio" },
+        el("div", { class: "detalle-cabecera" },
+            el("div", { class: "detalle-textos" },
+                el("strong", { text: existente ? "Modificar turno propio" : "Crear un turno propio" }),
+                el("span", { class: "detalle-fecha", text: "Solo lo ves tú y no suma horas" })
+            ),
+            el("button", { type: "button", class: "btn-cerrar", "aria-label": "Cerrar", text: "×", onclick: () => { ocultarDetalleDia(); if (alTerminar) setTimeout(alTerminar, 0); } })
+        ),
+        el("label", { class: "campo" }, el("span", { text: "Nombre" }), nombre),
+        el("div", { class: "rango-fechas" },
+            el("label", { class: "campo" }, el("span", { text: "Letra" }), letra),
+            el("label", { class: "campo" }, el("span", { text: "Color" }), color)
+        ),
+        error,
+        el("div", { class: "barra-edicion-acciones" },
+            el("button", { type: "button", text: "Guardar", onclick: guardar }),
+            existente ? el("button", { type: "button", class: "btn-secundario", text: "Borrar turno", onclick: borrar }) : null
+        )
+    );
+    document.body.append(panel);
+}
+
+// Activar o desactivar el segundo calendario y cambiarle el nombre
+async function guardarParejaConfig(activo, nombre) {
+    const n = (nombre || "").trim() || "Pareja";
+    const { data, error } = await supabaseClient.rpc("guardar_pareja_config", { p_activo: activo, p_nombre: n });
+    if (error || !data || !data.ok) {
+        mostrarToast(mensajeErrorPareja(error, data), true);
+        return false;
+    }
+    const eraActivo = parejaConfig.activo;
+    parejaConfig = { activo, nombre: n };
+    if (activo && !eraActivo) await recargarParejaDias();   // hasta ahora no se pedían los días de la pareja
+    refrescarCalendarioPropio();
+    return true;
+}
+
+// Bloque de Ajustes: activar el segundo calendario, su nombre y los turnos propios
+function pintarParejaAjustes(contenedor) {
+    const mio = obtenerEmpleadoActual();
+    if (!parejaDisponible || !mio || esPerfilFamiliar() || !puedeSegundoCalendario(mio)) {
+        contenedor.replaceChildren();
+        return;
+    }
+
+    const interruptor = el("input", { type: "checkbox", id: "parejaInterruptor" });
+    interruptor.checked = parejaConfig.activo;
+    interruptor.addEventListener("change", async () => {
+        interruptor.disabled = true;
+        const ok = await guardarParejaConfig(interruptor.checked, parejaConfig.nombre);
+        if (!ok) interruptor.checked = !interruptor.checked;
+        pintarParejaAjustes(contenedor);
+    });
+
+    const nombre = el("input", { type: "text", maxlength: "20", id: "parejaNombre", "aria-label": "Nombre del segundo calendario" });
+    nombre.value = parejaConfig.nombre;
+    const guardarNombre = el("button", {
+        type: "button", class: "btn-secundario", text: "Guardar nombre",
+        onclick: async () => {
+            if (await guardarParejaConfig(parejaConfig.activo, nombre.value)) {
+                mostrarToast("Nombre guardado");
+                pintarParejaAjustes(contenedor);
+            }
+        }
+    });
+
+    const propios = [...parejaTurnos.values()].sort((x, y) => x.codigo.localeCompare(y.codigo, undefined, { numeric: true }));
+    const lista = propios.length
+        ? el("ul", { class: "lista-turnos-propios" }, propios.map(t => {
+            const texto = textoSobre(t.color);
+            return el("li", {},
+                el("span", { class: "chip-turno-propio", style: `background:${t.color};color:${texto}`, text: t.letra }),
+                el("span", { class: "turno-propio-nombre", text: t.nombre }),
+                el("button", {
+                    type: "button", class: "btn-secundario", text: "Modificar",
+                    onclick: () => setTimeout(() => abrirEditorTurnoPareja(t.codigo, () => pintarParejaAjustes(contenedor)), 0)
+                }));
+        }))
+        : el("p", { class: "admin-nota", text: "Aún no has creado turnos propios. Puedes usar los de BBE o crear los tuyos." });
+
+    contenedor.replaceChildren(
+        el("h3", { class: "grupo-titulo", text: "Calendario de la pareja" }),
+        el("p", { class: "admin-nota", text: "Un segundo calendario, escrito a mano y privado: solo lo ves tú. Se ve en la mitad de arriba de cada día, es solo una referencia y no suma horas. Se edita desde «Editar calendario»." }),
+        el("label", { class: "push-fila push-principal" }, interruptor, el("span", { text: "Mostrar el calendario de la pareja" })),
+        el("label", { class: "campo" }, el("span", { text: "Nombre" }), nombre),
+        guardarNombre,
+        el("h4", { class: "grupo-subtitulo", text: "Mis turnos propios" }),
+        lista,
+        el("button", {
+            type: "button", class: "btn-secundario",
+            text: "Crear un turno propio",
+            onclick: () => setTimeout(() => abrirEditorTurnoPareja(null, () => pintarParejaAjustes(contenedor)), 0)
+        })
+    );
 }

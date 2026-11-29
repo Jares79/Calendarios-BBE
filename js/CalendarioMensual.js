@@ -77,6 +77,7 @@ function verMiCalendario() {
     const diasMes = new Date(anio, mes + 1, 0).getDate();
     const hoyISO = aISO(new Date());
     const otra = otraPersonaDe(empleado);   // si el administrador te deja ver a otra persona: mitad de arriba
+    const verPareja = !otra && parejaActivaPara(empleado);   // si no, el segundo calendario (la pareja), si lo has activado
 
     let primerDiaSemana = new Date(anio, mes, 1).getDay();
     primerDiaSemana = primerDiaSemana === 0 ? 6 : primerDiaSemana - 1;
@@ -100,11 +101,12 @@ function verMiCalendario() {
     for (let dia = 1; dia <= diasMes; dia++) {
         const iso = aISO(new Date(anio, mes, dia));
         const info = infoTurno(iso, empleado);
-        const ver = otra ? infoOtraPersona(iso, otra) : null;
+        // Arriba: lo de la otra persona (ajuste del administrador) o, si no, el segundo calendario de la pareja
+        const ver = otra ? infoOtraPersona(iso, otra) : (verPareja ? infoPareja(iso, empleado) : null);
 
         const esHoy = iso === hoyISO ? " hoy" : "";
         const marcas = claseLargo(info) + (info.manual ? " editado" : "") + (info.partida || ver ? " con-marca" : "") + (seleccionCambio.has(iso) ? " seleccionado" : "");
-        const textoMarca = (info.marca ? ` · ${info.marca.texto}` : "") + (ver ? ` · ${otra.nombre}: ${ver.texto}` : "");
+        const textoMarca = (info.marca ? ` · ${info.marca.texto}` : "") + (ver && !ver.vacio ? ` · ${otra ? otra.nombre : parejaConfig.nombre}: ${ver.texto}` : "");
         // Celda partida: arriba la marca de la semana (colectivos con marcas) o lo de la otra persona; abajo el turno
         const interior = ver
             ? htmlMitadesOtra(info, ver, `<span class="numero-dia">${dia}</span>`)

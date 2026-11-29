@@ -10,7 +10,7 @@ srv=http.server.ThreadingHTTPServer(('127.0.0.1',8765), functools.partial(Q, dir
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 FAKE=open(os.path.join(AQUI,'fake-supabase.js')).read()
 
-def abrir(p, user, viewport=(390,780), hoy='2026-11-16T10:00:00'):
+def abrir(p, user, viewport=(390,780), hoy='2026-11-16T10:00:00', init=None):
     b=p.chromium.launch()
     ctx=b.new_context(viewport={'width':viewport[0],'height':viewport[1]})
     pg=ctx.new_page()
@@ -20,6 +20,7 @@ def abrir(p, user, viewport=(390,780), hoy='2026-11-16T10:00:00'):
     pg.route('**/@supabase/supabase-js@2', lambda r: r.fulfill(body=FAKE, content_type='application/javascript'))
     pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.add_init_script('window.__USER='+json.dumps(user))
+    if init: pg.add_init_script(init)   # p. ej. 'window.__sinPareja = true' para simular que falta un SQL
     pg.clock.install(time=hoy)
     pg.goto('http://127.0.0.1:8765/index.html')
     pg.wait_for_selector('.dia-calendario', timeout=8000)

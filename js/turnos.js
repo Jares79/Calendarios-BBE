@@ -219,11 +219,42 @@ function infoOtraPersona(fechaISO, otra) {
 
 // Celda partida: arriba lo de la otra persona (con sus colores), abajo el turno de quien mira
 function htmlMitadesOtra(info, ver, extraArriba) {
-    return `<span class="mitad-arriba ${ver.clase || "sin-marca"}">${extraArriba || ""}<span class="marca-codigo">${esc(ver.codigo)}</span></span>` +
+    return `<span class="mitad-arriba ${ver.clase || "sin-marca"}"${ver.estilo ? ` style="${esc(ver.estilo)}"` : ""}>${extraArriba || ""}<span class="marca-codigo">${esc(ver.codigo)}</span></span>` +
            `<span class="mitad-abajo"><span class="turno-dia">${esc(inicial(info))}</span></span>`;
 }
 
 // Clase extra para los códigos de dos letras (LD), que necesitan letra más pequeña
 function claseLargo(info) {
     return info.codigo && info.codigo.length > 1 ? " largo" : "";
+}
+
+// ======================================================================
+// SEGUNDO CALENDARIO (la pareja, fase 21)
+// Escrito a mano, privado y solo visual: ocupa la mitad de arriba de la celda y NUNCA suma horas.
+// ======================================================================
+
+// ¿Puede esta persona tenerlo? Solo quien no usa ya la mitad de arriba (marcas D/CT o «ver a otra persona»)
+function puedeSegundoCalendario(empleado) {
+    return !!empleado && !(empleado.marcas && empleado.marcas.length) && !empleado.verCalendarioDe;
+}
+
+// ¿Está activado y se ve en el calendario de esta persona? (solo el de quien tiene la sesión abierta)
+function parejaActivaPara(empleado) {
+    const mio = typeof obtenerEmpleadoActual === "function" ? obtenerEmpleadoActual() : null;
+    return parejaDisponible && parejaConfig.activo && !!mio && !!empleado && mio.id === empleado.id && puedeSegundoCalendario(empleado);
+}
+
+// Lo que se ve de la pareja un día, con el mismo formato que infoOtraPersona
+function infoPareja(fechaISO, empleado) {
+    const codigo = parejaDias.get(claveExcepcion(empleado.id, fechaISO));
+    const propio = codigo ? parejaTurnos.get(codigo) : null;
+    if (propio) {
+        const texto = typeof textoSobre === "function" ? textoSobre(propio.color) : "#ffffff";
+        return {
+            codigo: propio.letra, texto: propio.nombre, clase: "pareja-propio",
+            estilo: `--bg:${propio.color};--fg:${texto};background:${propio.color};color:${texto}`
+        };
+    }
+    if (codigo && TURNOS[codigo]) return { codigo, texto: TURNOS[codigo].texto, clase: TURNOS[codigo].clase };
+    return { codigo: "", texto: "sin turno", clase: "sin-marca", vacio: true };   // sin turno, o turno propio ya borrado
 }
