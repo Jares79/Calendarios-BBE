@@ -46,10 +46,11 @@ const semanas = new Map();
 // marcasDia: Map "empleadoId|AAAA-MM-DD" -> código de marca de ese día suelto ("-" = día sin marca)
 const marcasDia = new Map();
 
-// Segundo calendario privado (los turnos de la pareja, fase 21). Solo existe para quien lo activa y no se
-// mezcla con nada de lo demás: nunca suma horas.
+// Calendario adicional (fase 21): un segundo calendario escrito a mano, privado (solo lo ven el titular y su
+// cuenta de familia). Solo existe para quien lo activa y no se mezcla con nada de lo demás: nunca suma horas.
+// (Internamente sigue llamándose «pareja»: tablas pareja_*, funciones guardar_pareja_*, parejaConfig...)
 let parejaDisponible = false;                          // true cuando las tablas existen en Supabase
-let parejaConfig = { activo: false, nombre: "Pareja" };
+let parejaConfig = { activo: false, nombre: "Adicional" };
 let parejaTurnos = new Map();                          // "x1" -> { codigo, nombre, letra, color } (turnos propios)
 const parejaDias = new Map();                          // "empleadoId|AAAA-MM-DD" -> código (de BBE o propio)
 const aniosCargados = new Set();
@@ -105,19 +106,19 @@ function aplicarMaestros(m) {
     intensivas = m.intensivas;
 }
 
-// Configuración y turnos propios del segundo calendario (null si falla, p. ej. si falta el SQL de la fase 21)
+// Configuración y turnos propios del calendario adicional (null si falla, p. ej. si falta el SQL de la fase 21)
 async function leerPareja() {
     const [c, t] = await Promise.all([
         supabaseClient.from("pareja_config").select("activo, nombre"),
         supabaseClient.from("pareja_turnos").select("codigo, nombre, letra, color").order("codigo")
     ]);
     if (c.error || t.error) {
-        console.warn("Calendario de la pareja no disponible (¿falta el SQL de la fase 21?):", c.error || t.error);
+        console.warn("Calendario adicional no disponible (¿falta el SQL de la fase 21?):", c.error || t.error);
         return null;
     }
     const fila = c.data[0];
     return {
-        config: { activo: !!fila && fila.activo === true, nombre: (fila && fila.nombre) || "Pareja" },
+        config: { activo: !!fila && fila.activo === true, nombre: (fila && fila.nombre) || "Adicional" },
         turnos: new Map(t.data.map(r => [r.codigo, r]))
     };
 }
@@ -129,10 +130,10 @@ function aplicarPareja(p) {
     parejaTurnos = p.turnos;
 }
 
-// Lee los días de la pareja de todos los años ya cargados (al activar el calendario por primera vez)
+// Lee los días del calendario adicional de todos los años ya cargados (al activar el calendario por primera vez)
 async function recargarParejaDias() {
     for (const anio of aniosCargados) {
-        const filas = await leerPorTrozos("pareja_dias", "fecha", `${anio}-01-01`, `${anio}-12-31`, "No se pudo cargar el calendario de la pareja:");
+        const filas = await leerPorTrozos("pareja_dias", "fecha", `${anio}-01-01`, `${anio}-12-31`, "No se pudo cargar el calendario adicional:");
         if (filas) reemplazarRango(parejaDias, `${anio}-01-01`, `${anio}-12-31`, filas, "fecha");
     }
 }
@@ -141,7 +142,7 @@ async function cargarDatos() {
     const maestros = await leerMaestros();
     if (!maestros) return false;
     aplicarMaestros(maestros);
-    aplicarPareja(await leerPareja());   // antes de los años: así se sabe si hay que leer también los días de la pareja
+    aplicarPareja(await leerPareja());   // antes de los años: así se sabe si hay que leer también los días del calendario adicional
 
     // Cambios manuales: el año en curso y los dos de al lado; el resto se pide al navegar
     const anio = new Date().getFullYear();
@@ -184,8 +185,8 @@ async function leerAnioServidor(anio) {
         leerPorTrozos("excepciones", "fecha", desde, hasta),
         leerPorTrozos("semanas_especiales", "semana", lunesDe(desde), hasta, "No se pudieron cargar las semanas especiales:"),
         leerPorTrozos("marcas_dia", "fecha", desde, hasta, "No se pudieron cargar las marcas de días sueltos:"),
-        // Solo si has activado el calendario de la pareja (si no, no se pide nada)
-        parejaConfig.activo ? leerPorTrozos("pareja_dias", "fecha", desde, hasta, "No se pudo cargar el calendario de la pareja:") : Promise.resolve(null)
+        // Solo si está activado el calendario adicional (si no, no se pide nada)
+        parejaConfig.activo ? leerPorTrozos("pareja_dias", "fecha", desde, hasta, "No se pudo cargar el calendario adicional:") : Promise.resolve(null)
     ]);
     return exc ? { exc, sem, mar, par } : null;
 }
@@ -318,7 +319,7 @@ async function refrescarDatos() {
             refrescoPendiente = false;
             const marca = marcaEscrituraLocal;
             const anios = [...aniosCargados];
-            // (el calendario de la pareja solo se vuelve a pedir si las tablas existen: si falta el SQL no se insiste)
+            // (el calendario adicional solo se vuelve a pedir si las tablas existen: si falta el SQL no se insiste)
             const [maestros, pareja, leidos] = await Promise.all([leerMaestros(), parejaDisponible ? leerPareja() : Promise.resolve(null), Promise.all(anios.map(leerAnioServidor))]);
 
             // Si mientras tanto se guardó algo propio, esta lectura puede estar vieja: se descarta y se repite

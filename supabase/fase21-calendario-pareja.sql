@@ -1,13 +1,18 @@
--- Fase 21 · Segundo calendario privado (los turnos de la pareja) y turnos propios
+-- Fase 21 · Calendario adicional (un segundo calendario privado) y turnos propios
 -- Se ejecuta una vez en Supabase → SQL Editor (botón Run). Se puede repetir sin problema.
 -- Va DESPUÉS de la fase 19.
 --
--- Cada persona puede tener un segundo calendario, escrito a mano, que se ve en la mitad de arriba de
--- cada día. Es PRIVADO: las políticas de seguridad solo dejan leerlo a su dueño (ni los compañeros ni el
--- familiar ni el administrador de la app lo ven en la app). Quien administra Supabase podría leer las
--- tablas desde su panel, igual que el resto de datos.
+-- Cada persona puede tener un calendario adicional, escrito a mano, que se ve en la mitad de arriba de
+-- cada día (por ejemplo, para apuntar los turnos de su pareja). Es PRIVADO: las políticas de seguridad solo
+-- dejan leerlo a su titular y a su cuenta de familia (ni los compañeros ni el administrador de la app lo
+-- ven en la app). Quien administra Supabase podría leer las tablas desde su panel, igual que el resto de datos.
 -- No suma horas ni cuenta para nada: es solo una referencia visual.
 --
+-- La cuenta de familia del titular puede escribir en él (es lo ÚNICO que puede modificar en toda la app):
+--   · puede poner y quitar el turno de cualquier día y crear turnos propios nuevos;
+--   · NO puede activarlo, cambiarle el nombre ni modificar o borrar turnos propios: eso es del titular.
+--
+-- (Los nombres internos siguen siendo «pareja»: pareja_config, pareja_turnos, pareja_dias, guardar_pareja_*.)
 -- Tablas:  pareja_config (activado y nombre), pareja_turnos (turnos propios: nombre, letra y color),
 --          pareja_dias (el turno de cada día; puede ser uno de los de BBE o uno propio).
 -- Las tablas solo se pueden LEER directamente; para escribir hay cuatro funciones que validan todo
@@ -17,7 +22,7 @@
 create table if not exists public.pareja_config (
     empleado_id uuid primary key references public.empleados(id) on delete cascade,
     activo      boolean not null default false,
-    nombre      text not null default 'Pareja' check (char_length(nombre) between 1 and 20)
+    nombre      text not null default 'Adicional' check (char_length(nombre) between 1 and 20)
 );
 
 create table if not exists public.pareja_turnos (
@@ -37,7 +42,7 @@ create table if not exists public.pareja_dias (
     primary key (empleado_id, fecha)
 );
 
--- 2) Seguridad: solo el dueño lee lo suyo; nadie escribe directamente ------------------------------
+-- 2) Seguridad: solo el titular y su cuenta de familia leen lo suyo; nadie escribe directamente ------------------------------
 alter table public.pareja_config  enable row level security;
 alter table public.pareja_turnos  enable row level security;
 alter table public.pareja_dias    enable row level security;
@@ -46,19 +51,19 @@ drop policy if exists pareja_config_leer on public.pareja_config;
 create policy pareja_config_leer on public.pareja_config
     for select to authenticated using (
         empleado_id = public.mi_empleado()
-        and public.mi_rol() in ('administrador','supervisor','empleado'));
+        and public.mi_rol() in ('administrador','supervisor','empleado','familiar'));
 
 drop policy if exists pareja_turnos_leer on public.pareja_turnos;
 create policy pareja_turnos_leer on public.pareja_turnos
     for select to authenticated using (
         empleado_id = public.mi_empleado()
-        and public.mi_rol() in ('administrador','supervisor','empleado'));
+        and public.mi_rol() in ('administrador','supervisor','empleado','familiar'));
 
 drop policy if exists pareja_dias_leer on public.pareja_dias;
 create policy pareja_dias_leer on public.pareja_dias
     for select to authenticated using (
         empleado_id = public.mi_empleado()
-        and public.mi_rol() in ('administrador','supervisor','empleado'));
+        and public.mi_rol() in ('administrador','supervisor','empleado','familiar'));
 
 revoke all on public.pareja_config, public.pareja_turnos, public.pareja_dias from public, anon, authenticated;
 grant select on public.pareja_config, public.pareja_turnos, public.pareja_dias to authenticated;
@@ -66,7 +71,7 @@ grant select, insert, update, delete on public.pareja_config, public.pareja_turn
 
 -- 3) Funciones para escribir ----------------------------------------------------------------------
 
--- Activar o desactivar el segundo calendario y ponerle nombre
+-- Activar o desactivar el calendario adicional y ponerle nombre (solo el titular, no la cuenta de familia)
 create or replace function public.guardar_pareja_config(p_activo boolean, p_nombre text)
 returns jsonb
 language plpgsql security definer
@@ -91,6 +96,7 @@ end;
 $$;
 
 -- Crear (p_codigo nulo) o modificar un turno propio. Devuelve el código del turno ("x1", "x2"...)
+-- La cuenta de familia solo puede CREAR; modificar es cosa del titular.
 create or replace function public.guardar_pareja_turno(p_codigo text, p_nombre text, p_letra text, p_color text)
 returns jsonb
 language plpgsql security definer
@@ -98,12 +104,14 @@ set search_path = public
 as $$
 declare
     v_emp    uuid := public.mi_empleado();
+    v_rol    text := public.mi_rol();
     v_nombre text := btrim(coalesce(p_nombre, ''));
     v_letra  text := btrim(coalesce(p_letra, ''));
     v_codigo text := p_codigo;
     v_n      int;
 begin
-    if v_emp is null or public.mi_rol() is null or public.mi_rol() not in ('administrador','supervisor','empleado') then
+    if v_emp is null or v_rol is null or v_rol not in ('administrador','supervisor','empleado','familiar')
+       or (v_rol = 'familiar' and p_codigo is not null) then
         return jsonb_build_object('ok', false, 'motivo', 'no_autorizado');
     end if;
     if char_length(v_nombre) not between 1 and 24 or char_length(v_letra) not between 1 and 2
@@ -160,7 +168,7 @@ begin
 end;
 $$;
 
--- Poner o quitar el turno de la pareja en uno o varios días, todo junto o nada
+-- Poner o quitar el turno del calendario adicional en uno o varios días, todo junto o nada (también la cuenta de familia)
 --   p_subir:  [{"fecha":"2026-11-20","codigo":"M"}, ...]   (código de BBE o propio)
 --   p_borrar: ["2026-11-21", ...]
 create or replace function public.guardar_pareja_dias(p_subir jsonb, p_borrar jsonb)
@@ -176,7 +184,7 @@ declare
     v_fecha  date;
     v_codigo text;
 begin
-    if v_emp is null or public.mi_rol() is null or public.mi_rol() not in ('administrador','supervisor','empleado') then
+    if v_emp is null or public.mi_rol() is null or public.mi_rol() not in ('administrador','supervisor','empleado','familiar') then
         return jsonb_build_object('ok', false, 'motivo', 'no_autorizado');
     end if;
     if jsonb_typeof(v_subir) <> 'array' or jsonb_typeof(v_borrar) <> 'array'

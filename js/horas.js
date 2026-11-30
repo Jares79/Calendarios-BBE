@@ -522,7 +522,7 @@ function crearSeccionHorasDia(fechaISO, empleado) {
 }
 
 // Línea de la ficha del día con las horas que computa ese día. Se ve directamente (sin pulsar «Editar día»),
-// solo en tu propio día y solo si se te enseñan las horas. Las horas de la pareja o de otras personas no se calculan nunca.
+// solo en tu propio día y solo si se te enseñan las horas. Las horas del calendario adicional o de otras personas no se calculan nunca.
 function crearLineaHorasFicha(fechaISO, empleado) {
     if (!veHoras(empleado)) return null;
     const anio = Number(fechaISO.slice(0, 4));

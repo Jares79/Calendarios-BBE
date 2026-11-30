@@ -108,11 +108,11 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
         return;
     }
 
-    // En modo edición, tocar un día de tu calendario abre el selector de turnos (o el de la pareja, si estás editando ese)
+    // En modo edición, tocar un día de tu calendario abre el selector de turnos (o el del calendario adicional, si estás editando ese)
     if (modoEdicion) {
         const mio = obtenerEmpleadoActual();
         if (mio && mio.id === empleadoId) {
-            if (typeof modoPareja !== "undefined" && modoPareja) abrirSelectorPareja(fechaISO);
+            if ((typeof modoPareja !== "undefined" && modoPareja) || esPerfilFamiliar()) abrirSelectorPareja(fechaISO);
             else abrirSelectorTurno(fechaISO);
             return;
         }
@@ -139,7 +139,7 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
     const miFicha = obtenerEmpleadoActual();
     const otraPersona = miFicha && miFicha.id === empleado.id ? otraPersonaDe(empleado) : null;
     const verOtra = otraPersona ? infoOtraPersona(fechaISO, otraPersona) : null;
-    // Si has activado el segundo calendario (la pareja), también su turno de ese día
+    // Si está activado el calendario adicional, también su turno de ese día
     const esMio = !!miFicha && miFicha.id === empleado.id;
     const verPareja = esMio && !otraPersona && parejaActivaPara(empleado) ? infoPareja(fechaISO, empleado) : null;
 
@@ -162,7 +162,7 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
             el("span", { class: "detalle-etiqueta", text: "Origen" }),
             textoOrigen(info)
         ),
-        esMio && typeof crearLineaHorasFicha === "function" ? crearLineaHorasFicha(fechaISO, empleado) : null,
+        esMio && !esPerfilFamiliar() && typeof crearLineaHorasFicha === "function" ? crearLineaHorasFicha(fechaISO, empleado) : null,
         verPareja
             ? el("p", { class: "detalle-linea" },
                 el("span", { class: "detalle-etiqueta", text: parejaConfig.nombre }),
@@ -213,7 +213,7 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
                 onclick: () => { activarModoEdicion(); setTimeout(() => abrirSelectorTurno(fechaISO), 0); }
             })
             : null,
-        verPareja && puedeEditarDesdeFicha(empleado)
+        verPareja && puedeEditarAdicionalDesdeFicha(empleado)
             ? el("button", {
                 type: "button", class: "btn-secundario btn-ancho btn-editar-ficha",
                 text: `Editar «${parejaConfig.nombre}» este día`,
@@ -228,6 +228,14 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
 
 // El botón "Editar este día" de la ficha: solo en tu propio calendario (no familiares)
 // y solo si se está viendo el calendario mensual, no una vista de resultados
+// El botón «Editar «nombre» este día» del calendario adicional: en tu calendario o, si eres su familiar, en el del titular
+function puedeEditarAdicionalDesdeFicha(empleado) {
+    const mio = obtenerEmpleadoActual();
+    const resultado = document.getElementById("resultado");
+    return !!mio && mio.id === empleado.id && parejaActivaPara(empleado)
+        && !(resultado && resultado.style.display === "block");
+}
+
 function puedeEditarDesdeFicha(empleado) {
     const mio = obtenerEmpleadoActual();
     const resultado = document.getElementById("resultado");

@@ -63,7 +63,7 @@ function verAjustes() {
 
     // Horas anuales de la persona (solo si se le enseñan las horas); se rellena al cargar los datos
     const bloqueHoras = el("div", { class: "ajustes-horas" });
-    // Segundo calendario (la pareja): solo aparece si se puede usar
+    // Calendario adicional: solo aparece si se puede usar
     const bloquePareja = el("div", { class: "ajustes-pareja" });
     // Google Calendar (cada persona vincula el suyo; solo aparece si está configurado)
     const bloqueGoogle = el("div", { class: "ajustes-google" });

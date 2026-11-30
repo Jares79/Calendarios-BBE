@@ -3,7 +3,7 @@
 // Cada persona solo puede editar el suyo (lo garantiza la base de datos); los demás ven tus cambios.
 
 let modoEdicion = false;
-let modoPareja = false;   // editando el segundo calendario (la pareja) en lugar del propio
+let modoPareja = false;   // editando el calendario adicional en lugar del propio
 
 // --- Aviso breve en pantalla ---
 let temporizadorAviso = null;
@@ -57,12 +57,16 @@ function pintarBarraEdicion() {
     let barra = document.getElementById("barraEdicion");
     if (barra) barra.remove();
 
-    // Si has activado el segundo calendario (la pareja), la barra deja elegir cuál de los dos se edita
+    // Si está activado el calendario adicional, la barra deja elegir cuál de los dos se edita.
+    // La cuenta de familia solo puede editar el calendario adicional del titular (nunca el suyo).
     const mio = obtenerEmpleadoActual();
     const conPareja = !!mio && parejaActivaPara(mio);
+    const familiar = esPerfilFamiliar();
+    if (familiar && !conPareja) { terminarModoEdicion(); return; }
     if (!conPareja) modoPareja = false;
+    else if (familiar) modoPareja = true;
     const cambiarA = (pareja) => { modoPareja = pareja; ocultarDetalleDia(); pintarBarraEdicion(); };
-    const selector = conPareja
+    const selector = conPareja && !familiar
         ? el("div", { class: "selector-calendario", role: "group", "aria-label": "Qué calendario editar" },
             el("button", { type: "button", class: modoPareja ? "" : "elegido", "aria-pressed": modoPareja ? "false" : "true", text: "Mi calendario", onclick: () => cambiarA(false) }),
             el("button", { type: "button", class: modoPareja ? "elegido" : "", "aria-pressed": modoPareja ? "true" : "false", text: parejaConfig.nombre, onclick: () => cambiarA(true) }))
@@ -356,23 +360,24 @@ async function guardarTurnosEnServidor(empleado, subir, borrar, limpiarHoras, po
 
 
 // ======================================================================
-// SEGUNDO CALENDARIO (la pareja, fase 21)
+// CALENDARIO ADICIONAL (fase 21)
 // Escrito a mano y privado (solo lo ve su dueño). Se puede usar cualquier turno de BBE o turnos propios
 // (nombre, letra y color). Es solo una referencia visual: nunca suma horas ni cuenta para nada más.
 // ======================================================================
 
 function mensajeErrorPareja(error, data) {
     if (error && (error.code === "PGRST202" || error.code === "42883" || error.status === 404)) {
-        return "Falta activar el calendario de la pareja en el servidor (SQL de la fase 21).";
+        return "Falta activar el calendario adicional en el servidor (SQL de la fase 21).";
     }
     if (data && data.motivo === "datos_invalidos") return "Algún dato no es válido.";
+    if (data && data.motivo === "no_autorizado") return "No tienes permiso para hacer eso.";
     if (data && data.motivo === "demasiados") return "Ya tienes el máximo de 12 turnos propios.";
     return "No se pudo guardar. Inténtalo de nuevo.";
 }
 
 const COLORES_PROPIOS = ["#8e44ad", "#16a085", "#d35400", "#2980b9", "#c0392b", "#7f8c8d", "#27ae60", "#f39c12"];
 
-// Rejilla de turnos para la pareja: todos los de BBE y, después, los propios
+// Rejilla de turnos para el calendario adicional: todos los de BBE y, después, los propios
 function crearRejillaPareja(alElegir, seleccionado) {
     const deBBE = Object.entries(TURNOS).map(([codigo, t]) =>
         el("button", {
@@ -404,7 +409,7 @@ function crearRejillaPareja(alElegir, seleccionado) {
     return el("div", { class: "rejilla-turnos", role: "group", "aria-label": "Turnos disponibles" }, deBBE, propios);
 }
 
-// Poner o quitar el turno de la pareja en uno o varios días: [{ fecha, codigo | null }] (null = quitar)
+// Poner o quitar el turno del calendario adicional en uno o varios días: [{ fecha, codigo | null }] (null = quitar)
 async function guardarParejaDias(cambios) {
     const empleado = obtenerEmpleadoActual();
     if (!empleado || !cambios.length) return false;
@@ -425,7 +430,7 @@ async function guardarParejaDias(cambios) {
         supabaseClient.rpc("guardar_pareja_dias", { p_subir: subir, p_borrar: borrar }));
 
     if (error || !data || !data.ok) {
-        console.error("Error al guardar el calendario de la pareja:", error || data);
+        console.error("Error al guardar el calendario adicional:", error || data);
         anterior.forEach((valor, clave) => {
             if (valor === undefined) parejaDias.delete(clave); else parejaDias.set(clave, valor);
         });
@@ -437,7 +442,7 @@ async function guardarParejaDias(cambios) {
     return true;
 }
 
-// Cambiar el turno de la pareja en un día
+// Cambiar el turno del calendario adicional en un día
 function abrirSelectorPareja(fechaISO) {
     ocultarDetalleDia();
     const empleado = obtenerEmpleadoActual();
@@ -445,7 +450,7 @@ function abrirSelectorPareja(fechaISO) {
     const info = infoPareja(fechaISO, empleado);
     const actual = parejaDias.get(claveExcepcion(empleado.id, fechaISO)) || null;
 
-    const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": "Cambiar turno de la pareja" },
+    const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": "Cambiar turno del calendario adicional" },
         el("div", { class: "detalle-cabecera" },
             el("div", { class: "detalle-textos" },
                 el("strong", { text: `${parejaConfig.nombre}: cambiar turno` }),
@@ -474,7 +479,7 @@ function abrirSelectorPareja(fechaISO) {
     document.body.append(panel);
 }
 
-// Cambiar el turno de la pareja en varios días a la vez (un rango de fechas)
+// Cambiar el turno del calendario adicional en varios días a la vez (un rango de fechas)
 function abrirEditorRangoPareja() {
     ocultarDetalleDia();
     const empleado = obtenerEmpleadoActual();
@@ -500,7 +505,7 @@ function abrirEditorRangoPareja() {
         return fechas;
     };
 
-    const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": "Cambiar varios días de la pareja" },
+    const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": "Cambiar varios días del calendario adicional" },
         el("div", { class: "detalle-cabecera" },
             el("div", { class: "detalle-textos" },
                 el("strong", { text: `${parejaConfig.nombre}: varios días` }),
@@ -604,9 +609,9 @@ function abrirEditorTurnoPareja(codigo, alTerminar) {
     document.body.append(panel);
 }
 
-// Activar o desactivar el segundo calendario y cambiarle el nombre
+// Activar o desactivar el calendario adicional y cambiarle el nombre
 async function guardarParejaConfig(activo, nombre) {
-    const n = (nombre || "").trim() || "Pareja";
+    const n = (nombre || "").trim() || "Adicional";
     const { data, error } = await supabaseClient.rpc("guardar_pareja_config", { p_activo: activo, p_nombre: n });
     if (error || !data || !data.ok) {
         mostrarToast(mensajeErrorPareja(error, data), true);
@@ -614,12 +619,12 @@ async function guardarParejaConfig(activo, nombre) {
     }
     const eraActivo = parejaConfig.activo;
     parejaConfig = { activo, nombre: n };
-    if (activo && !eraActivo) await recargarParejaDias();   // hasta ahora no se pedían los días de la pareja
+    if (activo && !eraActivo) await recargarParejaDias();   // hasta ahora no se pedían sus días
     refrescarCalendarioPropio();
     return true;
 }
 
-// Bloque de Ajustes: activar el segundo calendario, su nombre y los turnos propios
+// Bloque de Ajustes: activar el calendario adicional, su nombre y los turnos propios
 function pintarParejaAjustes(contenedor) {
     const mio = obtenerEmpleadoActual();
     if (!parejaDisponible || !mio || esPerfilFamiliar() || !puedeSegundoCalendario(mio)) {
@@ -636,7 +641,7 @@ function pintarParejaAjustes(contenedor) {
         pintarParejaAjustes(contenedor);
     });
 
-    const nombre = el("input", { type: "text", maxlength: "20", id: "parejaNombre", "aria-label": "Nombre del segundo calendario" });
+    const nombre = el("input", { type: "text", maxlength: "20", id: "parejaNombre", "aria-label": "Nombre del calendario adicional" });
     nombre.value = parejaConfig.nombre;
     const guardarNombre = el("button", {
         type: "button", class: "btn-secundario", text: "Guardar nombre",
@@ -663,9 +668,9 @@ function pintarParejaAjustes(contenedor) {
         : el("p", { class: "admin-nota", text: "Aún no has creado turnos propios. Puedes usar los de BBE o crear los tuyos." });
 
     contenedor.replaceChildren(
-        el("h3", { class: "grupo-titulo", text: "Calendario de la pareja" }),
-        el("p", { class: "admin-nota", text: "Un segundo calendario, escrito a mano y privado: solo lo ves tú. Se ve en la mitad de arriba de cada día, es solo una referencia y no suma horas. Se edita desde «Editar calendario»." }),
-        el("label", { class: "push-fila push-principal" }, interruptor, el("span", { text: "Mostrar el calendario de la pareja" })),
+        el("h3", { class: "grupo-titulo", text: "Calendario adicional" }),
+        el("p", { class: "admin-nota", text: "Un segundo calendario, escrito a mano y privado: solo lo ves tú y tu cuenta de familia, que también puede escribir en él (y solo en él). Se ve en la mitad de arriba de cada día, es solo una referencia y no suma horas. Se edita desde «Editar calendario»." }),
+        el("label", { class: "push-fila push-principal" }, interruptor, el("span", { text: "Mostrar el calendario adicional" })),
         el("label", { class: "campo" }, el("span", { text: "Nombre" }), nombre),
         guardarNombre,
         el("h4", { class: "grupo-subtitulo", text: "Mis turnos propios" }),

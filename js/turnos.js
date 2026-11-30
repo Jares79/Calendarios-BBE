@@ -229,7 +229,7 @@ function claseLargo(info) {
 }
 
 // ======================================================================
-// SEGUNDO CALENDARIO (la pareja, fase 21)
+// CALENDARIO ADICIONAL (fase 21)
 // Escrito a mano, privado y solo visual: ocupa la mitad de arriba de la celda y NUNCA suma horas.
 // ======================================================================
 
@@ -244,7 +244,7 @@ function parejaActivaPara(empleado) {
     return parejaDisponible && parejaConfig.activo && !!mio && !!empleado && mio.id === empleado.id && puedeSegundoCalendario(empleado);
 }
 
-// Lo que se ve de la pareja un día, con el mismo formato que infoOtraPersona
+// Lo que se ve del calendario adicional un día, con el mismo formato que infoOtraPersona
 function infoPareja(fechaISO, empleado) {
     const codigo = parejaDias.get(claveExcepcion(empleado.id, fechaISO));
     const propio = codigo ? parejaTurnos.get(codigo) : null;

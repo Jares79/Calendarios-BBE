@@ -1724,7 +1724,7 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .acceso-legal { text-align: center; font-size: 0.85rem; margin: 14px 0 0; opacity: 0.85; }
 .acceso-legal a { color: inherit; }
 
-/* ---- Segundo calendario (la pareja, fase 21) ---- */
+/* ---- Calendario adicional (fase 21) ---- */
 .selector-calendario { display: inline-flex; gap: 0; margin-top: 6px; border: 1px solid var(--linea); border-radius: 10px; overflow: hidden; align-self: flex-start; }
 .selector-calendario button { padding: 6px 12px; border-radius: 0; background: var(--superficie-2); color: var(--tinta); font-size: 0.85rem; font-weight: 600; box-shadow: none; }
 .selector-calendario button.elegido { background: var(--acento); color: #fff; }
@@ -1738,3 +1738,4 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .turno-propio-nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .chip-turno-propio { min-width: 2.2em; padding: 4px 8px; border-radius: 8px; text-align: center; font-weight: 700; font-family: var(--fuente-titulo); }
 .ajustes-pareja input[type="text"] { width: 100%; }
+.btn-banner-familiar { margin-left: 10px; padding: 4px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; background: var(--acento); color: #fff; box-shadow: none; }

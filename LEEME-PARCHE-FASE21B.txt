@@ -1,0 +1,11 @@
+PARCHE 21b - Calendario BBE (calendario adicional + cuenta de familia)
+=======================================================================
+Contiene SOLO los archivos de la app y el SQL. Vale tanto si ya subiste el parche anterior de la fase 21
+como si no (sustituye a los mismos archivos). Arrastra el CONTENIDO a develop.
+
+ORDEN
+1. Subir los archivos a develop.
+2. Supabase > SQL Editor: ejecutar  supabase/fase21-calendario-pareja.sql  (se puede repetir, aunque ya lo
+   hubieras ejecutado: actualiza los permisos de la cuenta de familia y el nombre por defecto).
+3. Ejecutar schema-comprobar.sql (el del parche anterior; no ha cambiado).
+4. Probar con la cuenta de familia de un usuario que tenga activado el calendario adicional.
