@@ -8,6 +8,9 @@
 
 with
 esp_tablas(n) as (values
+        ('pareja_config'),
+        ('pareja_turnos'),
+        ('pareja_dias'),
         ('cambios_dias'),
         ('cambios_hechos'),
         ('cambios_mensajes'),
@@ -47,6 +50,10 @@ esp_funciones(n) as (values
         ('crear_cambios'),
         ('enviar_mensaje_cambio'),
         ('guardar_colores'),
+        ('guardar_pareja_config'),
+        ('guardar_pareja_turno'),
+        ('borrar_pareja_turno'),
+        ('guardar_pareja_dias'),
         ('guardar_turnos'),
         ('hoy_es'),
         ('limpiar_cambios'),
@@ -63,6 +70,17 @@ esp_funciones(n) as (values
         ('tg_push_mensaje'),
         ('tg_push_solicitud')),
 esp_columnas(t, c) as (values
+        ('pareja_config','empleado_id'),
+        ('pareja_config','activo'),
+        ('pareja_config','nombre'),
+        ('pareja_turnos','empleado_id'),
+        ('pareja_turnos','codigo'),
+        ('pareja_turnos','nombre'),
+        ('pareja_turnos','letra'),
+        ('pareja_turnos','color'),
+        ('pareja_dias','empleado_id'),
+        ('pareja_dias','fecha'),
+        ('pareja_dias','codigo'),
         ('cambios_dias','codigo_destinatario'),
         ('cambios_dias','codigo_solicitante'),
         ('cambios_dias','fecha'),
@@ -160,6 +178,9 @@ esp_columnas(t, c) as (values
         ('semanas_especiales','empleado_id'),
         ('semanas_especiales','semana')),
 esp_politicas(t, p) as (values
+        ('pareja_config','pareja_config_leer'),
+        ('pareja_turnos','pareja_turnos_leer'),
+        ('pareja_dias','pareja_dias_leer'),
         ('cambios_dias','cambios_dias_leer'),
         ('cambios_hechos','cambios_hechos_leer'),
         ('cambios_mensajes','cambios_mensajes_leer'),
@@ -225,7 +246,8 @@ problemas as (
     select 'función', p.proname::text, 'LA APP NO PUEDE EJECUTARLA (falta permiso para authenticated)'
       from pg_proc p
      where p.pronamespace = 'public'::regnamespace
-       and p.proname in ('guardar_turnos', 'guardar_colores', 'crear_cambios', 'push_guardar')
+       and p.proname in ('guardar_turnos', 'guardar_colores', 'crear_cambios', 'push_guardar',
+                         'guardar_pareja_config', 'guardar_pareja_turno', 'borrar_pareja_turno', 'guardar_pareja_dias')
        and not has_function_privilege('authenticated', p.oid, 'execute')
     union all
     select 'columna', t || '.' || c, 'FALTA'
@@ -249,7 +271,7 @@ problemas as (
 select tipo, nombre, estado from problemas
 union all
 select 'resumen',
-       'Todo en orden: 18 tablas, 35 funciones, 96 columnas, 40 políticas y tiempo real',
+       'Todo en orden: 21 tablas, 39 funciones, 107 columnas, 43 políticas y tiempo real',
        'OK'
  where not exists (select 1 from problemas)
 order by 1, 2;

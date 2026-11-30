@@ -11,7 +11,7 @@ with tablas as (
     select c.oid, c.relname, c.relrowsecurity
       from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-       and c.relname in ('cambios_dias', 'cambios_hechos', 'cambios_mensajes', 'cambios_solicitudes', 'colectivos', 'config_horas', 'empleados', 'excepciones', 'festivos', 'horas_anuales', 'horas_dia', 'horas_turno', 'intensivas', 'marcas_dia', 'perfiles', 'push_config', 'push_suscripciones', 'semanas_especiales')
+       and c.relname in ('cambios_dias', 'cambios_hechos', 'cambios_mensajes', 'cambios_solicitudes', 'colectivos', 'config_horas', 'empleados', 'excepciones', 'festivos', 'horas_anuales', 'horas_dia', 'horas_turno', 'intensivas', 'marcas_dia', 'perfiles', 'push_config', 'push_suscripciones', 'semanas_especiales', 'pareja_config', 'pareja_turnos', 'pareja_dias')
 )
 select 10 as orden, t.relname::text as objeto,
        format(E'create table if not exists public.%I (\n%s\n);', t.relname,
@@ -55,7 +55,7 @@ select 50, p.proname::text || '(' || pg_get_function_identity_arguments(p.oid) |
        || ', anon=' || case when has_function_privilege('anon', p.oid, 'execute') then 'SÍ' else 'NO' end
   from pg_proc p
  where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
-   and p.proname in ('_crear_acceso', '_crear_auth_usuario', '_pin_aleatorio', 'admin_borrar_subgrupo', 'admin_crear_acceso', 'admin_crear_empleado', 'admin_crear_subgrupo', 'admin_editar_empleado', 'admin_eliminar_empleado', 'admin_eliminar_familiar', 'admin_guardar_anual_ver', 'admin_guardar_marcas', 'admin_guardar_ver_calendario', 'admin_guardar_ver_horas', 'admin_renombrar_subgrupo', 'admin_resetear_acceso', 'cancelar_cambio', 'crear_cambios', 'enviar_mensaje_cambio', 'guardar_colores', 'guardar_turnos', 'hoy_es', 'limpiar_cambios', 'marcar_visto_cambio', 'mi_empleado', 'mi_perfil', 'mi_rol', 'pin_cambiado', 'push_avisar', 'push_borrar', 'push_guardar', 'push_preferencias', 'responder_cambio', 'tg_push_mensaje', 'tg_push_solicitud')
+   and p.proname in ('_crear_acceso', '_crear_auth_usuario', '_pin_aleatorio', 'admin_borrar_subgrupo', 'admin_crear_acceso', 'admin_crear_empleado', 'admin_crear_subgrupo', 'admin_editar_empleado', 'admin_eliminar_empleado', 'admin_eliminar_familiar', 'admin_guardar_anual_ver', 'admin_guardar_marcas', 'admin_guardar_ver_calendario', 'admin_guardar_ver_horas', 'admin_renombrar_subgrupo', 'admin_resetear_acceso', 'cancelar_cambio', 'crear_cambios', 'enviar_mensaje_cambio', 'guardar_colores', 'guardar_turnos', 'guardar_pareja_config', 'guardar_pareja_turno', 'borrar_pareja_turno', 'guardar_pareja_dias', 'hoy_es', 'limpiar_cambios', 'marcar_visto_cambio', 'mi_empleado', 'mi_perfil', 'mi_rol', 'pin_cambiado', 'push_avisar', 'push_borrar', 'push_guardar', 'push_preferencias', 'responder_cambio', 'tg_push_mensaje', 'tg_push_solicitud')
 union all
 select 60, tg.tgname::text, pg_get_triggerdef(tg.oid) || ';'
   from pg_trigger tg join tablas t on t.oid = tg.tgrelid

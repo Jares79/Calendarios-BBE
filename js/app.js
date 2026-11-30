@@ -175,9 +175,18 @@ async function iniciarApp() {
 
     // Modo familiar: franja de aviso arriba
     if (usuarioActual.rol === "familiar") {
+        // Lo único que una cuenta de familia puede modificar es el calendario adicional del titular (si lo tiene activado)
+        const titular = obtenerEmpleadoActual();
+        const puedeEscribir = !!titular && parejaActivaPara(titular);
         const aviso = el("div", { class: "banner-familiar" },
-            el("strong", { text: "Modo familiar · solo lectura" }),
-            " — calendario de " + (usuarioActual.empleadoNombre || usuarioActual.nombre));
+            el("strong", { text: puedeEscribir ? "Modo familiar · solo lectura, salvo el calendario adicional" : "Modo familiar · solo lectura" }),
+            " — calendario de " + (usuarioActual.empleadoNombre || usuarioActual.nombre),
+            puedeEscribir
+                ? el("button", {
+                    type: "button", class: "btn-banner-familiar", text: `Editar «${parejaConfig.nombre}»`,
+                    onclick: () => { activarModoEdicion(); modoPareja = true; pintarBarraEdicion(); }
+                })
+                : null);
         document.body.prepend(aviso);
     }
 

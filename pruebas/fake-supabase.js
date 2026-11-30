@@ -28,6 +28,8 @@
     marcas_dia: [], cambios_solicitudes: [], cambios_dias: [], cambios_mensajes: [],
     perfiles: [ { id:'u1', iniciales:U.iniciales, rol:U.rol, empleado_id:U.empleadoId, activo:true } ]
   };
+  // Fase 21: segundo calendario (la pareja). Con window.__sinPareja = true se simula que falta el SQL en Supabase.
+  if (!window.__sinPareja) Object.assign(db, { pareja_config: [], pareja_turnos: [], pareja_dias: [] });
   if (window.__DB_INIT) Object.assign(db, window.__DB_INIT);
   window.__db = db; window.__writes = [];
   const ops = { eq:(a,b)=>a===b, gte:(a,b)=>a>=b, lte:(a,b)=>a<=b, in:(a,b)=>b.includes(a) };
@@ -84,6 +86,44 @@
       const no = (m) => ({ data:{ ok:false, motivo:m }, error:null });
       if (name==='mi_perfil') return { data:{ iniciales:U.iniciales, nombre:'Usuario', rol:U.rol, empleadoId:U.empleadoId, empleadoNombre:'X', debeCambiarPin:false, colores:{} }, error:null };
       window.__writes.push(['rpc', name]);
+      if (name.startsWith('guardar_pareja') || name==='borrar_pareja_turno') {   // fase 21
+        if (window.__sinPareja) return { data:null, error:{ code:'PGRST202', message:'Could not find the function' } };
+        if (window.__falloPareja) return { data:null, error:{ code:'XX000', message:'fallo simulado' } };
+        window.__llamadasPareja = (window.__llamadasPareja||[]).concat([[name, a]]);
+        const BBE = ['M','T','N','F','P','I','S','V','E','J','LD','B'];
+        if (name==='guardar_pareja_config') {
+          const n = String(a.p_nombre||'').trim(); if (!n || n.length>20) return no('datos_invalidos');
+          const i = db.pareja_config.findIndex(r => r.empleado_id===me);
+          if (i>=0) Object.assign(db.pareja_config[i], { activo:a.p_activo, nombre:n }); else db.pareja_config.push({ empleado_id:me, activo:a.p_activo, nombre:n });
+          return ok();
+        }
+        if (name==='guardar_pareja_turno') {
+          const n = String(a.p_nombre||'').trim(), l = String(a.p_letra||'').trim();
+          if (!n || n.length>24 || !l || l.length>2 || !/^#[0-9a-fA-F]{6}$/.test(a.p_color||'')) return no('datos_invalidos');
+          const mios = db.pareja_turnos.filter(r => r.empleado_id===me);
+          if (a.p_codigo) {
+            const t = mios.find(r => r.codigo===a.p_codigo); if (!t) return no('no_existe');
+            Object.assign(t, { nombre:n, letra:l, color:a.p_color }); return ok({ codigo:a.p_codigo });
+          }
+          if (mios.length >= 12) return no('demasiados');
+          let k = 1; while (mios.some(r => r.codigo==='x'+k)) k++;
+          db.pareja_turnos.push({ empleado_id:me, codigo:'x'+k, nombre:n, letra:l, color:a.p_color });
+          return ok({ codigo:'x'+k });
+        }
+        if (name==='borrar_pareja_turno') {
+          const antes = db.pareja_dias.length;
+          db.pareja_dias = db.pareja_dias.filter(r => !(r.empleado_id===me && r.codigo===a.p_codigo));
+          db.pareja_turnos = db.pareja_turnos.filter(r => !(r.empleado_id===me && r.codigo===a.p_codigo));
+          return ok({ dias: antes - db.pareja_dias.length });
+        }
+        // guardar_pareja_dias: valida todo antes de escribir
+        const sub = a.p_subir||[], bor = a.p_borrar||[];
+        const propios = db.pareja_turnos.filter(r => r.empleado_id===me).map(r => r.codigo);
+        if (sub.some(x => !x.fecha || !x.codigo || !(BBE.includes(x.codigo) || propios.includes(x.codigo)))) return no('datos_invalidos');
+        sub.forEach(x => { const i = db.pareja_dias.findIndex(r => r.empleado_id===me && r.fecha===x.fecha); if (i>=0) db.pareja_dias[i].codigo = x.codigo; else db.pareja_dias.push({ empleado_id:me, fecha:x.fecha, codigo:x.codigo }); });
+        db.pareja_dias = db.pareja_dias.filter(r => !(r.empleado_id===me && bor.includes(r.fecha)));
+        return ok();
+      }
       if (name==='guardar_turnos') {   // fase 19: guardado de turnos y horas en una sola operación
         if (window.__sinGuardarTurnos) return { data:null, error:{ code:'PGRST202', message:'Could not find the function public.guardar_turnos' } };
         if (window.__falloGuardarTurnos) return { data:null, error:{ code:'XX000', message:'fallo simulado' } };

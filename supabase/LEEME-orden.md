@@ -2,7 +2,7 @@
 
 Se ejecutan en Supabase > SQL Editor (botón Run), cada uno de una sola vez. Son aditivos y se pueden repetir,
 **salvo que no hay que volver a ejecutar uno anterior después de uno posterior** (los posteriores redefinen funciones).
-Orden en una base de datos nueva: 1 → 19. Si estás en la fase 9, ejecuta **en este orden** `fase10-baja-resumen.sql`,
+Orden en una base de datos nueva: 1 → 19 y después la 21 (la 20 se descartó y no existe). Si estás en la fase 9, ejecuta **en este orden** `fase10-baja-resumen.sql`,
 `fase12-grupos-solapes.sql`, `admin-sin-ficha.sql` (solo si quieres un administrador sin ficha) y `fase15-anual-visibilidad.sql`
 (las fases 11, 13 y 14 no tuvieron más SQL). Todos se pueden repetir sin problema.
 
@@ -27,6 +27,7 @@ Orden en una base de datos nueva: 1 → 19. Si estás en la fase 9, ejecuta **en
 | 17 | **`fase17-push.sql`** | Avisos push: tablas `push_suscripciones` y `push_config`, funciones `push_guardar/preferencias/borrar` y los avisos a la función `enviar-push` (ver `PUSH-CONFIGURAR.md`). Requiere activar pg_net. |
 | 18 | **`fase18-ver-calendario.sql`** | `empleados.ver_calendario_de` y `admin_guardar_ver_calendario`: el administrador deja que alguien vea en la mitad de arriba de su mes el calendario de otra persona (incompatible con las marcas; `admin_guardar_marcas` lo comprueba). Ejecutar después de la 17. |
 | 19 | **`fase19-sincronizacion.sql`** | `guardar_turnos`: guarda turnos y ajustes de horas en una sola operación (o todo o nada). Y activa Realtime en `excepciones`, `semanas_especiales`, `marcas_dia`, `empleados`, `colectivos`, `festivos` e `intensivas` para que los cambios de los compañeros lleguen sin recargar. Ejecutar después de la 18. Se puede repetir. |
+| 21 | **`fase21-calendario-pareja.sql`** | Segundo calendario privado (los turnos de la pareja): tablas `pareja_config`, `pareja_turnos` y `pareja_dias` (solo las lee su dueño) y las funciones `guardar_pareja_config`, `guardar_pareja_turno`, `borrar_pareja_turno` y `guardar_pareja_dias`. Ejecutar después de la 19; se puede repetir. Deshacer: `fase21-deshacer.sql` (borra ese calendario de todas las personas). |
 
 ## Comprobar y exportar (solo leen, no cambian nada)
 - **`schema-comprobar.sql`**: compara tu base de datos con lo que la app necesita (tablas, funciones, columnas, políticas

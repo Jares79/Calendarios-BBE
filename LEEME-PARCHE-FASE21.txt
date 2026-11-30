@@ -1,0 +1,15 @@
+PARCHE FASE 21 - Calendario BBE (segundo calendario de la pareja, turnos propios, horas en la ficha)
+====================================================================================================
+Va sobre el estado "fase 19" (el zip Calendarios-BBE-fase19-completo). NO incluye la fase 20 (descartada).
+Arrastra el CONTENIDO de esta carpeta a la rama develop. No toca index.html, push.js ni google.js.
+privacidad.html SI cambia (nueva fila sobre el calendario de la pareja): revisa el texto.
+
+ORDEN
+1. Subir los archivos a develop.
+2. Supabase > SQL Editor: ejecutar  supabase/fase21-calendario-pareja.sql  (se puede repetir).
+3. Ejecutar  supabase/schema-comprobar.sql  -> "Todo en orden: 21 tablas, 39 funciones, 107 columnas, 43 politicas y tiempo real".
+4. Probar en el movil con una cuenta de turnos (sin marcas): Ajustes > Calendario de la pareja.
+   Y con otra cuenta, comprobar que no ve nada de la pareja del primero.
+
+Si algo fuera mal: supabase/fase21-deshacer.sql lo quita (borra ese calendario de todas las personas).
+Sin el SQL, la app funciona como siempre y no ofrece el calendario de la pareja.

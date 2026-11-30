@@ -521,6 +521,24 @@ function crearSeccionHorasDia(fechaISO, empleado) {
     );
 }
 
+// Línea de la ficha del día con las horas que computa ese día. Se ve directamente (sin pulsar «Editar día»),
+// solo en tu propio día y solo si se te enseñan las horas. Las horas del calendario adicional o de otras personas no se calculan nunca.
+function crearLineaHorasFicha(fechaISO, empleado) {
+    if (!veHoras(empleado)) return null;
+    const anio = Number(fechaISO.slice(0, 4));
+    const valor = el("span", { text: "…" });
+    const linea = el("p", { class: "detalle-linea", "data-horas-ficha": "1" },
+        el("span", { class: "detalle-etiqueta", text: "Horas" }), valor);
+    const rellenar = () => {
+        const info = infoTurno(fechaISO, empleado);
+        const hayAjuste = horasDia.has(claveExcepcion(empleado.id, fechaISO));
+        valor.textContent = `Computa ${formatoHoras(horasDeDia(empleado, fechaISO, info.codigo))} h · ${hayAjuste ? "ajustadas a mano" : "según el turno"}`;
+    };
+    if (horasCargadas && aniosHorasDia.has(anio)) rellenar();
+    else prepararHoras(fechaISO).then(() => { if (horasCargadas) rellenar(); else linea.remove(); });
+    return linea;
+}
+
 // Bloque de horas del editor de varios días. aplicar(fechas) devuelve true si hizo algo.
 function crearBloqueHorasRango(empleado) {
     if (!horasCargadas) return null;
