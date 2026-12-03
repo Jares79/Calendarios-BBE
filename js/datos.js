@@ -91,6 +91,7 @@ async function leerMaestros() {
                     orden: e.orden,
                     marcas: Array.isArray(e.marcas) ? e.marcas : [],
                     verHoras: e.ver_horas === true,
+                    turnosLibres: e.turnos_libres === true,   // jornada partida: puede poner M, T, N y S a mano
                     verCalendarioDe: e.ver_calendario_de || null,
                     anualVer: Array.isArray(e.anual_ver) ? e.anual_ver : []
                 }))

@@ -367,6 +367,17 @@ function mostrarFormularioEmpleado(emp) {
     selectColectivo.addEventListener("change", actualizarVerHoras);
     actualizarVerHoras();
 
+    // Turnos libres: la gente de jornada partida no puede poner M, T, N ni S a mano, salvo que se le active aquí
+    const checkTurnosLibres = el("input", { type: "checkbox", checked: emp ? emp.turnosLibres : false });
+    const filaTurnosLibres = el("label", { class: "admin-campo admin-check" }, checkTurnosLibres,
+        el("span", { text: "Dejarle poner también turnos de mañana, tarde, noche y solape (M, T, N y S) a mano, además de los de jornada partida" }));
+    const actualizarTurnosLibres = () => {
+        const c = buscarColectivo(selectColectivo.value);
+        filaTurnosLibres.style.display = esNuevo || !(c && c.tipo === "otro") ? "none" : "";
+    };
+    selectColectivo.addEventListener("change", actualizarTurnosLibres);
+    actualizarTurnosLibres();
+
     // Calendario anual: grupos completos o subgrupos sueltos que puede ver (además de su propio colectivo)
     const anualInicial = emp ? emp.anualVer : [];
     const cajasAnual = [];   // { token, tipo: "grupo" | "sub", caja, hijos: [], colectivo }
@@ -420,6 +431,7 @@ function mostrarFormularioEmpleado(emp) {
         campo("Rol en la app", selectRol),
         esNuevo ? null : el("label", { class: "admin-campo admin-check" }, checkActivo, el("span", { text: "Activo (si lo desmarcas, no sale en calendarios y no puede entrar)" })),
         esNuevo ? null : filaVerHoras,
+        esNuevo ? null : filaTurnosLibres,
         esNuevo ? null : bloqueAnual,
         error,
         el("div", { class: "admin-acciones" },
@@ -482,6 +494,17 @@ function mostrarFormularioEmpleado(emp) {
                 console.error(rv.error || rv.data);
                 await recargarGestionAdmin();
                 mostrarAviso("Los cambios se guardaron, pero no se pudo cambiar lo del resumen de horas (falta ejecutar el script de la fase 10 en Supabase).", true);
+                return;
+            }
+        }
+
+        // Turnos libres para jornada partida (se guarda aparte)
+        if (!esNuevo && checkTurnosLibres.checked !== emp.turnosLibres) {
+            const rt = await supabaseClient.rpc("admin_guardar_turnos_libres", { p_empleado: emp.id, p_libres: checkTurnosLibres.checked });
+            if (rt.error || !rt.data || !rt.data.ok) {
+                console.error(rt.error || rt.data);
+                await recargarGestionAdmin();
+                mostrarAviso("Los cambios se guardaron, pero no se pudo cambiar lo de los turnos libres (falta ejecutar el script de la fase 22 en Supabase).", true);
                 return;
             }
         }
