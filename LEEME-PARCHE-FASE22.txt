@@ -1,0 +1,9 @@
+PARCHE 22 - Turnos libres para jornada partida
+===============================================
+Contiene solo 5 archivos. Arrastra el CONTENIDO a develop.
+
+1. Subir los archivos (js/turnos.js, js/datos.js, js/admin.js, sw.js y supabase/fase22-turnos-libres.sql).
+2. Supabase > SQL Editor: ejecutar  supabase/fase22-turnos-libres.sql  (se puede repetir).
+3. En la app, como administrador: Empleados > abre el grupo de jornada partida > Editar a la persona >
+   marca "Dejarle poner tambien turnos de manana, tarde, noche y solape (M, T, N y S)" > Guardar cambios.
+4. La persona los ve la proxima vez que abra la app (o al volver a ella).
