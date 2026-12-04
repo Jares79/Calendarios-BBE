@@ -7,7 +7,7 @@
 // si no hay red, lo último guardado. Para forzar que todos descarguen de nuevo los
 // archivos, cambia el número de VERSION.
 
-const VERSION = "bbe-v31";
+const VERSION = "bbe-v30";
 
 const ARCHIVOS = [
     "./",
@@ -36,11 +36,7 @@ const ARCHIVOS = [
     "js/app.js",
     "manifest.webmanifest",
     "img/LOGO_BBE_SOLO.png",
-    "img/favicon.ico",
-    "img/icon-180.png",
-    "img/icon-192.png",
-    "img/icon-512.png",
-    "img/icon-512-maskable.png"
+    "img/favicon.ico"
 ];
 
 self.addEventListener("install", (evento) => {
