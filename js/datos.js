@@ -40,6 +40,9 @@ let festivos = new Map();
 let intensivas = [];
 // excepciones: Map "empleadoId|AAAA-MM-DD" -> código (turnos puestos a mano)
 const excepciones = new Map();
+// A qué colectivo cubre cada turno manual M, T o N de un correturno (o de jornada partida con turnos libres): fase 23
+const excepcionesCubre = new Map();   // "empleadoId|AAAA-MM-DD" -> código del colectivo
+let cubreDisponible = true;           // false si la columna no existe aún en Supabase (falta el SQL de la fase 23)
 // semanas: Map "empleadoId|AAAA-MM-DD del lunes" -> código de marca (G, CTD, CT1...), solo en
 // los colectivos con semanas especiales
 const semanas = new Map();
@@ -153,18 +156,27 @@ async function cargarDatos() {
 
 // Lee de una tabla (por trozos de 1000) las filas de un rango de fechas.
 // Devuelve la lista de filas, o null si la lectura falló.
-async function leerPorTrozos(tabla, campoFecha, desde, hasta, avisoSoloConsola) {
+async function leerPorTrozos(tabla, campoFecha, desde, hasta, avisoSoloConsola, extra) {
     const trozo = 1000;
     const filas = [];
     for (let inicio = 0; ; inicio += trozo) {
         const { data, error } = await supabaseClient
             .from(tabla)
-            .select(`empleado_id, ${campoFecha}, codigo`)
+            .select(`empleado_id, ${campoFecha}, codigo${extra ? ", " + extra : ""}`)
             .gte(campoFecha, desde)
             .lte(campoFecha, hasta)
             .order(campoFecha)
             .order("empleado_id")
             .range(inicio, inicio + trozo - 1);
+        if (error && extra) {
+            // La columna extra aún no existe (falta ejecutar un SQL): se vuelve a pedir sin ella y todo sigue como antes
+            console.warn(`No se pudo leer la columna ${extra} de ${tabla}:`, error);
+            if (tabla === "excepciones") cubreDisponible = false;
+            extra = null;
+            filas.length = 0;
+            inicio = -trozo;
+            continue;
+        }
         if (error) {
             if (avisoSoloConsola) console.warn(avisoSoloConsola, error);
             else console.error(`Error al cargar ${tabla}:`, error);
@@ -183,7 +195,7 @@ async function leerAnioServidor(anio) {
     const desde = `${anio}-01-01`;
     const hasta = `${anio}-12-31`;
     const [exc, sem, mar, par] = await Promise.all([
-        leerPorTrozos("excepciones", "fecha", desde, hasta),
+        leerPorTrozos("excepciones", "fecha", desde, hasta, undefined, "cubre"),
         leerPorTrozos("semanas_especiales", "semana", lunesDe(desde), hasta, "No se pudieron cargar las semanas especiales:"),
         leerPorTrozos("marcas_dia", "fecha", desde, hasta, "No se pudieron cargar las marcas de días sueltos:"),
         // Solo si está activado el calendario adicional (si no, no se pide nada)
@@ -193,18 +205,24 @@ async function leerAnioServidor(anio) {
 }
 
 // Sustituye en un mapa todo lo de un rango de fechas por lo leído (las claves acaban en la fecha)
-function reemplazarRango(mapa, desde, hasta, filas, campoFecha) {
-    for (const clave of [...mapa.keys()]) {
-        const fecha = clave.slice(-10);
-        if (fecha >= desde && fecha <= hasta) mapa.delete(clave);
+function reemplazarRango(mapa, desde, hasta, filas, campoFecha, mapaExtra, campoExtra) {
+    for (const m of mapaExtra ? [mapa, mapaExtra] : [mapa]) {
+        for (const clave of [...m.keys()]) {
+            const fecha = clave.slice(-10);
+            if (fecha >= desde && fecha <= hasta) m.delete(clave);
+        }
     }
-    filas.forEach(r => mapa.set(claveExcepcion(r.empleado_id, r[campoFecha]), r.codigo));
+    filas.forEach(r => {
+        const clave = claveExcepcion(r.empleado_id, r[campoFecha]);
+        mapa.set(clave, r.codigo);
+        if (mapaExtra && r[campoExtra]) mapaExtra.set(clave, r[campoExtra]);
+    });
 }
 
 function aplicarAnio(anio, datos) {
     const desde = `${anio}-01-01`;
     const hasta = `${anio}-12-31`;
-    reemplazarRango(excepciones, desde, hasta, datos.exc, "fecha");
+    reemplazarRango(excepciones, desde, hasta, datos.exc, "fecha", excepcionesCubre, "cubre");
     if (datos.sem) reemplazarRango(semanas, lunesDe(desde), hasta, datos.sem, "semana");
     if (datos.mar) reemplazarRango(marcasDia, desde, hasta, datos.mar, "fecha");
     if (datos.par) reemplazarRango(parejaDias, desde, hasta, datos.par, "fecha");
@@ -350,10 +368,14 @@ function alCambiarFila(mapa, campoFecha, cambio) {
     const nueva = cambio.new || {};
     const vieja = cambio.old || {};
     if (cambio.eventType === "DELETE") {
-        if (vieja.empleado_id && vieja[campoFecha]) mapa.delete(claveExcepcion(vieja.empleado_id, vieja[campoFecha]));
-        else { programarRefresco(); return; }
+        if (vieja.empleado_id && vieja[campoFecha]) {
+            mapa.delete(claveExcepcion(vieja.empleado_id, vieja[campoFecha]));
+            if (mapa === excepciones) excepcionesCubre.delete(claveExcepcion(vieja.empleado_id, vieja[campoFecha]));
+        } else { programarRefresco(); return; }
     } else if (nueva.empleado_id && nueva[campoFecha] && nueva.codigo != null) {
-        mapa.set(claveExcepcion(nueva.empleado_id, nueva[campoFecha]), nueva.codigo);
+        const clave = claveExcepcion(nueva.empleado_id, nueva[campoFecha]);
+        mapa.set(clave, nueva.codigo);
+        if (mapa === excepciones) { if (nueva.cubre) excepcionesCubre.set(clave, nueva.cubre); else excepcionesCubre.delete(clave); }
     } else {
         programarRefresco();
         return;

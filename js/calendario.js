@@ -54,6 +54,10 @@ async function consultar() {
             html += pintar(emp.nombre, info);
             agregarResumen(resumen, emp.nombre, info.texto);
         });
+        // Quien ese día cubre a este colectivo (correturnos…): ya sale en el resumen del día por su propio colectivo
+        if (c.tipo === "turnos") {
+            cubridoresDe(c.codigo, valor).forEach(({ emp, info }) => { html += pintar(`${emp.nombre} · cubre`, info); });
+        }
         html += "</div>";
     });
 
@@ -162,6 +166,11 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
             el("span", { class: "detalle-etiqueta", text: "Origen" }),
             textoOrigen(info)
         ),
+        info.cubre && buscarColectivo(info.cubre)
+            ? el("p", { class: "detalle-linea" },
+                el("span", { class: "detalle-etiqueta", text: "Cubre" }),
+                el("span", { text: `${buscarColectivo(info.cubre).icono} ${buscarColectivo(info.cubre).nombre}` }))
+            : null,
         esMio && !esPerfilFamiliar() && typeof crearLineaHorasFicha === "function" ? crearLineaHorasFicha(fechaISO, empleado) : null,
         verPareja
             ? el("p", { class: "detalle-linea" },
@@ -274,13 +283,23 @@ async function verCalendario(anioParam, colectivoParam) {
     if (codigo !== "todos" && !visibles.some(c => c.codigo === codigo)) codigo = visibles[0].codigo;
     if (codigo === "todos" && visibles.length === 1) codigo = visibles[0].codigo;
 
+    // Columnas: las personas de cada colectivo y, al final de los de turnos, quienes lo cubren algún día del año
+    // (correturnos…): cada una con cubreDe = colectivo que cubre, y su turno solo en esos días
+    const invitadosDe = (c) => {
+        if (c.tipo !== "turnos") return [];
+        const ids = new Set();
+        for (const [clave, col] of excepcionesCubre) if (col === c.codigo && clave.slice(-10).startsWith(`${anio}-`)) ids.add(clave.slice(0, -11));
+        return [...ids].map(buscarEmpleadoPorId).filter(e => e && e.activo !== false)
+            .sort((x, y) => x.nombre.localeCompare(y.nombre)).map(emp => ({ emp, cubreDe: c.codigo }));
+    };
+    const columnasDe = (c) => [...empleadosActivos(c).map(emp => ({ emp, cubreDe: null })), ...invitadosDe(c)];
     let columnas = [];
     let tituloVista = "Planificación anual";
     if (codigo === "todos") {
-        visibles.forEach(c => empleadosActivos(c).forEach(e => columnas.push(e)));
+        visibles.forEach(c => columnas.push(...columnasDe(c)));
     } else {
         const c = buscarColectivo(codigo) || visibles[0];
-        columnas = empleadosActivos(c);
+        columnas = columnasDe(c);
         tituloVista = c.nombre;
     }
 
@@ -298,8 +317,10 @@ async function verCalendario(anioParam, colectivoParam) {
 
     html += `<div class="anual-scroll"><table class="tabla-anual-unificada"><thead><tr>`;
     html += `<th class="col-fecha"><span>Fecha</span></th><th class="col-dia"><span>Día</span></th>`;
-    columnas.forEach(emp => {
-        html += `<th class="th-vertical"><span>${esc(emp.nombre)}</span></th>`;
+    columnas.forEach(({ emp, cubreDe }) => {
+        html += cubreDe
+            ? `<th class="th-vertical th-invitado"><span>${esc(emp.nombre)} · cubre</span></th>`
+            : `<th class="th-vertical"><span>${esc(emp.nombre)}</span></th>`;
     });
     html += `</tr></thead><tbody>`;
 
@@ -323,7 +344,12 @@ async function verCalendario(anioParam, colectivoParam) {
         html += `<td class="celda-fecha col-fecha">${diaF}/${mesF}</td>`;
         html += `<td class="celda-fecha col-dia">${nombreDia}</td>`;
 
-        columnas.forEach(emp => {
+        columnas.forEach(({ emp, cubreDe }) => {
+            // Quien cubre a este colectivo solo tiene celda los días que lo cubre
+            if (cubreDe && excepcionesCubre.get(claveExcepcion(emp.id, iso)) !== cubreDe) {
+                html += `<td class="celda-turno celda-invitado"></td>`;
+                return;
+            }
             const info = infoTurno(iso, emp);
             const titulo = `${emp.nombre} · ${formatearFecha(iso)} (${nombreDia}): ${info.texto}${info.marca ? " · " + info.marca.texto : ""}`;
             const interior = info.partida

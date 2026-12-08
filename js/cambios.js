@@ -134,9 +134,13 @@ function aplicarCambiosAceptados() {
 }
 
 function aplicarDiasEnPantalla(solicitud) {
+    // Si uno es de correturnos (o jornada con turnos libres) y recibe un M, T o N de un colectivo de turnos,
+    // queda anotado el colectivo que cubre (igual que hace el servidor al aceptar)
+    const sol = buscarEmpleadoPorId(solicitud.solicitante_id);
+    const des = buscarEmpleadoPorId(solicitud.destinatario_id);
     cambiosDatos.dias.filter(d => d.solicitud_id === solicitud.id).forEach(d => {
-        excepciones.set(claveExcepcion(solicitud.solicitante_id, d.fecha), d.codigo_destinatario);
-        excepciones.set(claveExcepcion(solicitud.destinatario_id, d.fecha), d.codigo_solicitante);
+        ponerExcepcionEnMemoria(solicitud.solicitante_id, d.fecha, d.codigo_destinatario, colectivoQueCubre(sol, des, d.codigo_destinatario));
+        ponerExcepcionEnMemoria(solicitud.destinatario_id, d.fecha, d.codigo_solicitante, colectivoQueCubre(des, sol, d.codigo_solicitante));
     });
 }
 
@@ -466,7 +470,7 @@ function nombresY(lista) {
 }
 
 // Aviso de cobertura de un turno de 24 horas (M, T, N), o null
-function avisoCobertura(empleado, colectivo, fechaISO, nuevo) {
+function avisoCobertura(empleado, colectivo, fechaISO, nuevo, cubre) {
     if (!["M", "T", "N"].includes(nuevo)) return null;
     const turno = TURNOS[nuevo].texto.toLowerCase();
     const fecha = formatoCorto(fechaISO);
@@ -482,8 +486,20 @@ function avisoCobertura(empleado, colectivo, fechaISO, nuevo) {
         }
         return null;
     }
-    if (esCorreturnos(colectivo)) {
-        // Un correturno cubre un hueco: falta alguien en ese turno en alguno de los colectivos de turnos
+    if (esCubridor(empleado)) {
+        // Si ha dicho a qué colectivo cubre, solo se mira ese colectivo (y a quién más lo cubre ese día)
+        const destino = cubre ? buscarColectivo(cubre) : null;
+        if (destino) {
+            const hueco = Math.max(0, porCiclo(destino) - ahora(destino).length);
+            const yaCubren = cubridoresDe(destino.codigo, fechaISO, empleado.id).filter(x => x.info.codigo === nuevo).map(x => x.emp);
+            if (hueco - yaCubren.length <= 0) {
+                return hueco === 0
+                    ? `${fecha}: ahora mismo no falta nadie en el turno de ${turno} en ${destino.nombre}.`
+                    : `${fecha}: el hueco del turno de ${turno} en ${destino.nombre} ya lo cubre ${nombresY(yaCubren)}.`;
+            }
+            return null;
+        }
+        // Sin colectivo indicado: falta alguien en ese turno en alguno de los colectivos de turnos
         const huecos = colectivos.filter(esColectivoDeTurnos)
             .reduce((total, c) => total + Math.max(0, porCiclo(c) - ahora(c).length), 0);
         const otrosCorre = ahora(colectivo, empleado.id);
@@ -536,13 +552,13 @@ async function revisarAntesDeGuardar(empleado, colectivo, cambios) {
     } else permutas = new Map();
 
     const avisos = [], afectadas = [];
-    cambios.forEach(({ fecha, codigo }) => {
+    cambios.forEach(({ fecha, codigo, cubre }) => {
         const nuevo = codigo || turnoAutomatico(fecha, empleado, colectivo).codigo;
         if (nuevo === infoTurno(fecha, empleado).codigo) return;   // no cambia nada
         const p = permutaVigente(empleado, fecha);
         const otro = p ? buscarEmpleadoPorId(p.con) : null;
         if (p && otro) afectadas.push({ fecha, ...p, otro });
-        const aviso = avisoCobertura(empleado, colectivo, fecha, nuevo);
+        const aviso = avisoCobertura(empleado, colectivo, fecha, nuevo, cubre);
         if (aviso) avisos.push(aviso);
     });
     if (!afectadas.length && !avisos.length) return "guardar";

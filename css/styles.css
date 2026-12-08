@@ -1739,3 +1739,13 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .chip-turno-propio { min-width: 2.2em; padding: 4px 8px; border-radius: 8px; text-align: center; font-weight: 700; font-family: var(--fuente-titulo); }
 .ajustes-pareja input[type="text"] { width: 100%; }
 .btn-banner-familiar { margin-left: 10px; padding: 4px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; background: var(--acento); color: #fff; box-shadow: none; }
+
+/* ---- Colectivo que cubren los correturnos (fase 23) ---- */
+.cubre-tag { position: absolute; left: 6px; bottom: 5px; font-size: 0.7rem; line-height: 1; filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.85)); pointer-events: none; }
+.bloque-cubre { margin: 4px 0 10px; }
+.selector-cubre { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.chip-cubre { padding: 8px 12px; border-radius: 10px; background: var(--superficie-2); border: 1px solid var(--linea); color: var(--tinta); font-weight: 600; font-size: 0.9rem; box-shadow: none; }
+.chip-cubre.elegido { background: var(--acento); border-color: var(--acento); color: #fff; }
+.th-invitado { box-shadow: inset 3px 0 0 var(--acento); }
+.th-invitado > span { font-style: italic; }
+.celda-invitado { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(128, 128, 128, 0.08) 4px 8px); }

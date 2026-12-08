@@ -1,0 +1,12 @@
+PARCHE 23 - A que colectivo cubren los correturnos
+===================================================
+Va sobre las fases anteriores (necesita la fase 22 ya subida y su SQL ejecutado).
+
+ORDEN (importante: primero el SQL)
+1. Supabase > SQL Editor: ejecutar  supabase/fase23-cubre-colectivo.sql  (se puede repetir).
+2. Subir a develop: js/datos.js, js/turnos.js, js/edicion.js, js/cambios.js, js/calendario.js,
+   js/CalendarioMensual.js, css/styles.css y sw.js.
+3. Probar como correturno: Editar calendario > un dia > elegir colectivo > poner M, T o N.
+   Mirar el calendario anual del colectivo y "Buscar un dia".
+
+Los M, T y N que los correturnos ya hubieran puesto antes quedan "sin asignar".
