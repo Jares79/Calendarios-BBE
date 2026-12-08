@@ -180,7 +180,8 @@ function infoTurno(fechaISO, empleado) {
 
     const manual = excepciones.get(claveExcepcion(empleado.id, fechaISO));
     if (manual) {
-        return { ...convertirTurno(manual), origen: "manual", nota: null, manual: true, partida, marca };
+        return { ...convertirTurno(manual), origen: "manual", nota: null, manual: true, partida, marca,
+                 cubre: excepcionesCubre.get(claveExcepcion(empleado.id, fechaISO)) || null };   // colectivo que cubre (M, T, N)
     }
 
     const auto = turnoAutomatico(fechaISO, empleado, colectivo);
@@ -258,3 +259,48 @@ function infoPareja(fechaISO, empleado) {
     if (codigo && TURNOS[codigo]) return { codigo, texto: TURNOS[codigo].texto, clase: TURNOS[codigo].clase };
     return { codigo: "", texto: "sin turno", clase: "sin-marca", vacio: true };   // sin turno, o turno propio ya borrado
 }
+
+// ======================================================================
+// COLECTIVO QUE CUBREN LOS CORRETURNOS (fase 23)
+// Quien es de correturnos (o de jornada partida con «turnos libres») y pone un M, T o N tiene que decir
+// a qué colectivo de turnos cubre; así sale en el calendario anual de ese colectivo y en «Buscar un día».
+// ======================================================================
+const TURNOS_QUE_CUBREN = ["M", "T", "N"];
+
+function esCubridor(empleado) {
+    const c = empleado ? buscarColectivo(empleado.colectivo) : null;
+    return !!c && (c.tipo === "correturnos" || (c.tipo === "otro" && !!empleado.turnosLibres));
+}
+
+// ¿Tiene que elegir a quién cubre al poner M, T o N? (solo si la columna existe ya en Supabase)
+function requiereColectivoQueCubre(empleado) {
+    return cubreDisponible && esCubridor(empleado);
+}
+
+// Colectivo que queda anotado cuando un cubridor recibe un M, T o N de alguien de un colectivo de turnos
+function colectivoQueCubre(receptor, otro, codigo) {
+    if (!TURNOS_QUE_CUBREN.includes(codigo) || !receptor || !otro || !esCubridor(receptor)) return null;
+    const c = buscarColectivo(otro.colectivo);
+    return c && c.tipo === "turnos" ? c.codigo : null;
+}
+
+// Pone un turno manual en la memoria (con el colectivo que cubre, si lo hay)
+function ponerExcepcionEnMemoria(empleadoId, fechaISO, codigo, cubre) {
+    const clave = claveExcepcion(empleadoId, fechaISO);
+    excepciones.set(clave, codigo);
+    if (cubre) excepcionesCubre.set(clave, cubre); else excepcionesCubre.delete(clave);
+}
+
+// Cubridores (de todos los colectivos) que ese día cubren a un colectivo de turnos: [{ emp, info }]
+function cubridoresDe(colectivoCodigo, fechaISO, excluirId) {
+    const lista = [];
+    colectivos.filter(k => k.tipo === "correturnos" || k.tipo === "otro").forEach(k => {
+        empleadosActivos(k).forEach(e => {
+            if (e.id === excluirId || !esCubridor(e)) return;
+            if (excepcionesCubre.get(claveExcepcion(e.id, fechaISO)) !== colectivoCodigo) return;
+            lista.push({ emp: e, info: infoTurno(fechaISO, e) });
+        });
+    });
+    return lista;
+}
+

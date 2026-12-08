@@ -114,6 +114,8 @@ async function abrirSelectorTurno(fechaISO) {
     const info = infoTurno(fechaISO, empleado);
     const seccionHoras = typeof crearSeccionHorasDia === "function" ? crearSeccionHorasDia(fechaISO, empleado) : null;
     const seccionSemana = crearSeccionSemana(fechaISO, empleado);   // solo en colectivos con semanas
+    // Correturnos (y jornada partida con turnos libres): a qué colectivo cubren cuando ponen M, T o N
+    const selectorCubre = requiereColectivoQueCubre(empleado) ? crearSelectorCubre(empleado, info.cubre) : null;
 
     const panel = el("div", { id: "panelDetalleDia", class: "detalle-dia hoja-edicion", role: "dialog", "aria-label": "Cambiar turno" },
         el("div", { class: "detalle-cabecera" },
@@ -124,9 +126,12 @@ async function abrirSelectorTurno(fechaISO) {
             el("button", { type: "button", class: "btn-cerrar", "aria-label": "Cerrar", text: "×", onclick: ocultarDetalleDia })
         ),
         seccionSemana ? el("p", { class: "detalle-etiqueta", text: "Turno del día (mitad de abajo)" }) : null,
+        selectorCubre ? selectorCubre.elemento : null,
         crearRejillaTurnos((codigo) => {
+            const cubre = selectorCubre ? selectorCubre.valorPara(codigo) : null;
+            if (cubre === undefined) return;   // falta elegir el colectivo: ya se ha avisado en pantalla
             ocultarDetalleDia();
-            guardarCambiosCalendario([{ fecha: fechaISO, codigo }]);
+            guardarCambiosCalendario([{ fecha: fechaISO, codigo, cubre }]);
         }, info.manual ? info.codigo : null),
         el("button", {
             type: "button", class: "btn-secundario btn-ancho btn-ciclo",
@@ -156,6 +161,7 @@ async function abrirEditorRango() {
     const hasta = el("input", { type: "date", value: hoy, "aria-label": "Hasta" });
     const error = el("p", { class: "error-texto", role: "alert" });
     const rejilla = el("div");
+    const selectorCubre = empleadoActual && requiereColectivoQueCubre(empleadoActual) ? crearSelectorCubre(empleadoActual, null) : null;
 
     const pintarRejilla = () => {
         rejilla.replaceChildren(crearRejillaTurnos((codigo) => { elegido = codigo; pintarRejilla(); }, elegido));
@@ -183,6 +189,7 @@ async function abrirEditorRango() {
             el("label", { class: "campo" }, el("span", { text: "Desde" }), desde),
             el("label", { class: "campo" }, el("span", { text: "Hasta" }), hasta)
         ),
+        selectorCubre ? selectorCubre.elemento : null,
         rejilla,
         bloqueHoras ? bloqueHoras.elemento : null,
         error,
@@ -193,8 +200,10 @@ async function abrirEditorRango() {
                     const fechas = fechasValidas();
                     if (!fechas) return;
                     if (!elegido) { error.textContent = "Elige un turno."; return; }
+                    const cubre = selectorCubre ? selectorCubre.valorPara(elegido) : null;
+                    if (cubre === undefined) return;   // falta elegir el colectivo: ya se ha avisado en pantalla
                     ocultarDetalleDia();
-                    const guardado = await guardarCambiosCalendario(fechas.map(fecha => ({ fecha, codigo: elegido })));
+                    const guardado = await guardarCambiosCalendario(fechas.map(fecha => ({ fecha, codigo: elegido, cubre })));
                     if (guardado && bloqueHoras) await bloqueHoras.aplicar(fechas);   // las horas se ajustan después del turno
                 }
             }),
@@ -223,12 +232,19 @@ async function abrirEditorRango() {
 }
 
 // --- Guardar ---
-// cambios: [{ fecha: "AAAA-MM-DD", codigo: "V" | null }]  (null = volver al turno del ciclo)
+// cambios: [{ fecha: "AAAA-MM-DD", codigo: "V" | null, cubre?: colectivo }]  (null = volver al turno del ciclo;
+// cubre: a qué colectivo cubre un correturno que pone M, T o N)
 async function guardarCambiosCalendario(cambios) {
     const empleado = obtenerEmpleadoActual();
     const colectivo = empleado ? buscarColectivo(empleado.colectivo) : null;
     if (!empleado || !colectivo) {
         mostrarToast("No se pudo guardar: falta tu ficha de empleado.", true);
+        return false;
+    }
+
+    // Correturnos (y jornada partida con turnos libres): un M, T o N siempre dice a qué colectivo cubre
+    if (requiereColectivoQueCubre(empleado) && cambios.some(c => c.codigo && TURNOS_QUE_CUBREN.includes(c.codigo) && !c.cubre)) {
+        mostrarToast("Elige a qué colectivo cubres.", true);
         return false;
     }
 
@@ -262,15 +278,18 @@ async function guardarCambiosCalendario(cambios) {
     const subir = [];
     const borrar = [];
     const anterior = new Map();
+    const anteriorCubre = new Map();
 
-    cambios.forEach(({ fecha, codigo }) => {
+    cambios.forEach(({ fecha, codigo, cubre }) => {
         const clave = claveExcepcion(empleado.id, fecha);
         anterior.set(clave, excepciones.get(clave));
+        anteriorCubre.set(clave, excepcionesCubre.get(clave));
 
         // Si el turno elegido es el que ya da el ciclo, no hace falta guardar un cambio
         const efectivo = codigo && turnoAutomatico(fecha, empleado, colectivo).codigo === codigo ? null : codigo;
+        const cubreEfectivo = efectivo && requiereColectivoQueCubre(empleado) && TURNOS_QUE_CUBREN.includes(efectivo) ? (cubre || null) : null;
 
-        if (efectivo) subir.push({ empleado_id: empleado.id, fecha, codigo: efectivo });
+        if (efectivo) subir.push({ empleado_id: empleado.id, fecha, codigo: efectivo, cubre: cubreEfectivo });
         else if (excepciones.has(clave)) borrar.push(fecha);
     });
 
@@ -289,8 +308,8 @@ async function guardarCambiosCalendario(cambios) {
     }
 
     // Se refleja al instante y se confirma con el servidor
-    subir.forEach(r => excepciones.set(claveExcepcion(r.empleado_id, r.fecha), r.codigo));
-    borrar.forEach(f => excepciones.delete(claveExcepcion(empleado.id, f)));
+    subir.forEach(r => ponerExcepcionEnMemoria(r.empleado_id, r.fecha, r.codigo, r.cubre));
+    borrar.forEach(f => { excepciones.delete(claveExcepcion(empleado.id, f)); excepcionesCubre.delete(claveExcepcion(empleado.id, f)); });
     verMiCalendario();
 
     const { fallo } = await conEscrituraLocal(() => guardarTurnosEnServidor(empleado, subir, borrar, limpiarHoras, conservarHoras));
@@ -300,9 +319,12 @@ async function guardarCambiosCalendario(cambios) {
         anterior.forEach((valor, clave) => {
             if (valor === undefined) excepciones.delete(clave);
             else excepciones.set(clave, valor);
+            const c = anteriorCubre.get(clave);
+            if (c === undefined) excepcionesCubre.delete(clave); else excepcionesCubre.set(clave, c);
         });
         verMiCalendario();
         const motivo = fallo.motivo === "no_autorizado" ? " No tienes permiso para guardar este calendario."
+            : fallo.motivo === "falta_colectivo" ? " Elige a qué colectivo cubres."
             : fallo.motivo === "datos_invalidos" ? " Algún dato no es válido." : "";
         mostrarToast("No se pudo guardar." + (motivo || " Inténtalo de nuevo."), true);
         return false;
@@ -319,7 +341,7 @@ async function guardarTurnosEnServidor(empleado, subir, borrar, limpiarHoras, po
     const cabe = [subir, borrar, limpiarHoras, ponerHoras].every(lista => lista.length <= 800);
     if (cabe) {
         const { data, error } = await supabaseClient.rpc("guardar_turnos", {
-            p_subir: subir.map(r => ({ fecha: r.fecha, codigo: r.codigo })),
+            p_subir: subir.map(r => ({ fecha: r.fecha, codigo: r.codigo, cubre: r.cubre || null })),
             p_borrar: borrar,
             p_horas_borrar: limpiarHoras,
             p_horas_poner: ponerHoras
@@ -339,7 +361,7 @@ async function guardarTurnosEnServidor(empleado, subir, borrar, limpiarHoras, po
     let fallo = null;
     for (let i = 0; i < subir.length && !fallo; i += 200) {
         const r = await supabaseClient.from("excepciones")
-            .upsert(subir.slice(i, i + 200), { onConflict: "empleado_id,fecha" });
+            .upsert(subir.slice(i, i + 200).map(r => cubreDisponible ? r : { empleado_id: r.empleado_id, fecha: r.fecha, codigo: r.codigo }), { onConflict: "empleado_id,fecha" });
         fallo = r.error;
     }
     for (let i = 0; i < borrar.length && !fallo; i += 100) {
@@ -358,6 +380,47 @@ async function guardarTurnosEnServidor(empleado, subir, borrar, limpiarHoras, po
     return { fallo: null };
 }
 
+
+// ======================================================================
+// COLECTIVO QUE CUBREN LOS CORRETURNOS (fase 23)
+// ======================================================================
+function ultimoCubre(empleado) {
+    try {
+        const v = localStorage.getItem("bbe-cubre-" + empleado.id);
+        return colectivos.some(c => c.codigo === v && c.tipo === "turnos") ? v : null;
+    } catch (e) { return null; }
+}
+function guardarUltimoCubre(empleado, codigo) {
+    try { localStorage.setItem("bbe-cubre-" + empleado.id, codigo); } catch (e) { /* sin almacenamiento: no pasa nada */ }
+}
+
+// «¿A qué colectivo cubres?»: botones con los colectivos de turnos. Se acuerda del último que se eligió.
+function crearSelectorCubre(empleado, actual) {
+    const cols = colectivos.filter(c => c.tipo === "turnos");
+    let elegido = actual && cols.some(c => c.codigo === actual) ? actual : ultimoCubre(empleado);
+    const aviso = el("p", { class: "error-texto", role: "alert" });
+    const fila = el("div", { class: "selector-cubre", role: "group", "aria-label": "Colectivo que cubres" });
+    const pintar = () => fila.replaceChildren(...cols.map(c => el("button", {
+        type: "button", "data-cubre": c.codigo,
+        class: "chip-cubre" + (c.codigo === elegido ? " elegido" : ""),
+        "aria-pressed": c.codigo === elegido ? "true" : "false",
+        text: `${c.icono} ${c.nombre}`,
+        onclick: () => { elegido = c.codigo; aviso.textContent = ""; pintar(); }
+    })));
+    pintar();
+    const elemento = el("div", { class: "bloque-cubre" },
+        el("p", { class: "detalle-etiqueta", text: "Si pones M, T o N: ¿a qué colectivo cubres?" }), fila, aviso);
+    return {
+        elemento,
+        // Colectivo que se guarda con ese turno: null si no hace falta; undefined si hace falta y no se ha elegido (se avisa)
+        valorPara(codigo) {
+            if (!TURNOS_QUE_CUBREN.includes(codigo)) return null;
+            if (!elegido) { aviso.textContent = "Elige a qué colectivo cubres."; return undefined; }
+            guardarUltimoCubre(empleado, elegido);
+            return elegido;
+        }
+    };
+}
 
 // ======================================================================
 // CALENDARIO ADICIONAL (fase 21)

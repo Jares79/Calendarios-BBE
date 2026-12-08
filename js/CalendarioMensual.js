@@ -115,8 +115,8 @@ function verMiCalendario() {
                 ? htmlMitades(info, `<span class="numero-dia">${dia}</span>`)
                 : `<span class="numero-dia">${dia}</span><span class="turno-dia">${esc(inicial(info))}</span>`;
         html += `
-            <button type="button" class="dia-calendario ${info.clase}${esHoy}${marcas}" data-fecha="${iso}" data-emp="${esc(empleado.id)}" aria-label="${esc(fechaLarga(iso))}: ${esc(info.texto)}${esc(textoMarca)}">
-                ${interior}
+            <button type="button" class="dia-calendario ${info.clase}${esHoy}${marcas}" data-fecha="${iso}" data-emp="${esc(empleado.id)}" aria-label="${esc(fechaLarga(iso))}: ${esc(info.texto)}${esc(info.cubre && buscarColectivo(info.cubre) ? " · cubre a " + buscarColectivo(info.cubre).nombre : "")}${esc(textoMarca)}">
+                ${interior}${info.cubre && buscarColectivo(info.cubre) ? `<span class="cubre-tag" aria-hidden="true">${esc(buscarColectivo(info.cubre).icono)}</span>` : ""}
             </button>
         `;
     }
