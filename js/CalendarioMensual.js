@@ -398,7 +398,8 @@ function pintarResumenHoy() {
     );
 
     const botonGoogle = (typeof crearBotonGoogleHoy === "function") ? crearBotonGoogleHoy(info.clase) : null;
-    reemplazarHijos(contenedor, el("div", { class: "hoy-envoltorio" }, barra, botonGoogle), resumenCaja);
+    const avisoAnual = (typeof crearAvisoHorasAnuales === "function") ? crearAvisoHorasAnuales(empleado) : null;
+    reemplazarHijos(contenedor, el("div", { class: "hoy-envoltorio" }, barra, botonGoogle), avisoAnual, resumenCaja);
     contenedor.hidden = false;
     if (resumenCaja && typeof pintarResumenPrincipal === "function") pintarResumenPrincipal(resumenCaja, empleado);
 }

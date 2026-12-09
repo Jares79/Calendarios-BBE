@@ -635,6 +635,22 @@ function miniDato(etiqueta, valor, sub, ancho, clase, alTocar) {
         sub ? el("span", { class: "mini-sub", text: sub }) : null);
 }
 
+// Aviso visible en "Hoy" si a quien ve sus horas le faltan las anuales del año en curso.
+// Nace oculto y solo se enseña cuando los datos confirman que faltan.
+function crearAvisoHorasAnuales(empleado) {
+    if (esPerfilFamiliar() || !veHoras(empleado)) return null;
+    const anio = new Date().getFullYear();
+    const aviso = el("button", { type: "button", class: "hoy-aviso-anual", hidden: true,
+        text: `⚠️ Te faltan tus horas anuales de ${anio}. Tócalo para ponerlas.`,
+        onclick: () => { ajustesAnio = anio; verAjustes(); } });
+    cargarHoras().then((ok) => {
+        if (!ok || anualesDe(empleado.id, anio) !== null) return;
+        aviso.hidden = false;
+        ajustarAlturaCalendario();   // el aviso ocupa sitio: se vuelve a encajar el mes en el móvil
+    });
+    return aviso;
+}
+
 async function pintarResumenPrincipal(caja, empleado) {
     const token = ++tokenResumenPrincipal;
     if (!(await cargarHoras())) {

@@ -1749,3 +1749,22 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .th-invitado { box-shadow: inset 3px 0 0 var(--acento); }
 .th-invitado > span { font-style: italic; }
 .celda-invitado { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(128, 128, 128, 0.08) 4px 8px); }
+
+/* Aviso de horas anuales sin poner */
+.hoy-aviso-anual {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--aviso-fondo);
+    color: var(--aviso-tinta);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+}
+.hoy-aviso-anual[hidden] { display: none; }
