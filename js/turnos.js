@@ -269,7 +269,37 @@ const TURNOS_QUE_CUBREN = ["M", "T", "N"];
 
 function esCubridor(empleado) {
     const c = empleado ? buscarColectivo(empleado.colectivo) : null;
-    return !!c && (c.tipo === "correturnos" || (c.tipo === "otro" && !!empleado.turnosLibres));
+    return !!c && (c.tipo === "correturnos" || c.tipo === "multiple" || (c.tipo === "otro" && !!empleado.turnosLibres));
+}
+
+// ======================================================================
+// TURNO MÚLTIPLE (fase 24)
+// Titulares de varios colectivos de turnos a la vez (ahora Control y Campo). Cada M, T o N dice en qué puesto
+// trabaja ese día (el mismo dato que «cubre») y se ve con la etiqueta corta del colectivo (CT, CP...).
+// ======================================================================
+function esTurnoMultiple(empleado) {
+    const c = empleado ? buscarColectivo(empleado.colectivo) : null;
+    return !!c && c.tipo === "multiple";
+}
+
+// Etiqueta corta de un colectivo de turnos: la que le puso el administrador o, si no, sus dos primeras letras
+function abreviaturaDe(codigoColectivo) {
+    const c = buscarColectivo(codigoColectivo);
+    if (!c) return "";
+    return c.abreviatura || c.nombre.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, "").slice(0, 2).toUpperCase();
+}
+
+// Colectivos entre los que puede elegir quien pone un M, T o N: los que sirve su turno múltiple o, si no lo es, todos los de turnos
+function opcionesCubreDe(empleado) {
+    const turnos = colectivos.filter(k => k.tipo === "turnos");
+    const propio = empleado ? buscarColectivo(empleado.colectivo) : null;
+    return propio && propio.tipo === "multiple" ? turnos.filter(k => propio.sirve.includes(k.codigo)) : turnos;
+}
+
+// Titulares de turno múltiple de un colectivo de turnos (los de los colectivos «multiple» que lo sirven)
+function titularesMultiplesDe(colectivoCodigo) {
+    return colectivos.filter(k => k.tipo === "multiple" && k.sirve.includes(colectivoCodigo))
+        .flatMap(k => empleadosActivos(k));
 }
 
 // ¿Tiene que elegir a quién cubre al poner M, T o N? (solo si la columna existe ya en Supabase)
@@ -294,7 +324,7 @@ function ponerExcepcionEnMemoria(empleadoId, fechaISO, codigo, cubre) {
 // Cubridores (de todos los colectivos) que ese día cubren a un colectivo de turnos: [{ emp, info }]
 function cubridoresDe(colectivoCodigo, fechaISO, excluirId) {
     const lista = [];
-    colectivos.filter(k => k.tipo === "correturnos" || k.tipo === "otro").forEach(k => {
+    colectivos.filter(k => k.tipo === "correturnos" || k.tipo === "otro" || k.tipo === "multiple").forEach(k => {
         empleadosActivos(k).forEach(e => {
             if (e.id === excluirId || !esCubridor(e)) return;
             if (excepcionesCubre.get(claveExcepcion(e.id, fechaISO)) !== colectivoCodigo) return;

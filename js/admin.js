@@ -86,6 +86,7 @@ function pintarGestionAdmin() {
         const total = hijos.reduce((n, c) => n + c.empleados.filter(e => e.activo).length, 0);
         const contenido = [];
         if (g.codigo === "jornada") contenido.push(formularioNuevoSubgrupo());
+        if (g.codigo === "turnos") contenido.push(formularioNuevoTurnoMultiple());
         hijos.forEach(c => contenido.push(desplegableSubgrupo(c)));
         return desplegableAdmin("g:" + g.codigo, `${g.icono} ${g.nombre}`, String(total), "admin-grupo admin-desplegable", contenido);
     });
@@ -120,7 +121,9 @@ function desplegableSubgrupo(c) {
     const contenido = [];
 
     // Colectivos de turnos: cuántos solapes al año tiene cada persona (0 = no se muestran en su resumen)
-    if (c.tipo === "turnos") contenido.push(filaSolapes(c));
+    if (c.tipo === "turnos") contenido.push(filaSolapes(c), filaAbreviatura(c));
+    // Turno múltiple: a qué colectivos de turnos sirve, renombrar y borrar
+    if (c.tipo === "multiple") contenido.push(filaSirve(c), filaGestionSubgrupo(c));
     // Subgrupos creados por el administrador: renombrar y borrar
     if (c.tipo === "otro" && c.codigo !== "jornada") contenido.push(filaGestionSubgrupo(c));
     // El colectivo base de jornada partida se puede renombrar, pero no borrar
@@ -156,13 +159,77 @@ function filaSolapes(c) {
         el("p", { class: "admin-nota", text: "Con 0 no aparecen en el resumen. Con más de 0, cada persona verá cuántos ha utilizado y cuántos le quedan." }));
 }
 
+// --- Turno múltiple (fase 24) ---
+// Casillas con los colectivos de turnos (jefes, control, campo...)
+function casillasColectivosDeTurnos(marcados) {
+    return colectivos.filter(k => k.tipo === "turnos").map(k => {
+        const caja = el("input", { type: "checkbox", value: k.codigo, "aria-label": k.nombre });
+        caja.checked = marcados.includes(k.codigo);
+        return { caja, etiqueta: el("label", {}, caja, el("span", { text: ` ${k.nombre}` })) };
+    });
+}
+
+function formularioNuevoTurnoMultiple() {
+    const input = el("input", { type: "text", maxlength: "40", placeholder: "Nombre del turno múltiple (p. ej. Turno múltiple)", required: true, "aria-label": "Nombre del turno múltiple nuevo" });
+    const casillas = casillasColectivosDeTurnos([]);
+    const form = el("form", { class: "admin-form-multiple" }, input,
+        el("p", { class: "admin-nota", text: "Colectivos de turnos a los que sirve (son titulares de todos ellos):" }),
+        el("div", { class: "admin-fila-sirve" }, casillas.map(c => c.etiqueta)),
+        el("button", { type: "submit", text: "➕ Crear turno múltiple" }));
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const sirve = casillas.filter(c => c.caja.checked).map(c => c.caja.value);
+        if (!sirve.length) { mostrarAviso("Elige al menos un colectivo de turnos al que sirva.", true); return; }
+        await llamarSubgrupo("admin_crear_turno_multiple", { p_nombre: input.value, p_sirve: sirve },
+            `«${input.value.trim()}» creado. Ya puedes asignarle empleados.`,
+            (datos) => { gruposAbiertos.add("g:turnos"); if (datos.codigo) gruposAbiertos.add("c:" + datos.codigo); });
+    });
+    return form;
+}
+
+function filaSirve(c) {
+    const casillas = casillasColectivosDeTurnos(c.sirve);
+    const guardar = el("button", { type: "button", class: "btn-secundario", text: "Guardar" });
+    guardar.addEventListener("click", async () => {
+        const sirve = casillas.filter(x => x.caja.checked).map(x => x.caja.value);
+        if (!sirve.length) { mostrarAviso("Elige al menos un colectivo de turnos al que sirva.", true); return; }
+        await llamarSubgrupo("admin_guardar_sirve", { p_codigo: c.codigo, p_sirve: sirve }, `${c.nombre}: guardado.`);
+    });
+    return el("div", { class: "admin-fila-solapes" },
+        el("p", { class: "admin-nota", text: "Colectivos de turnos a los que sirve. Sus M, T y N llevan la etiqueta del puesto y salen en el anual de cada uno." }),
+        el("div", { class: "admin-fila-sirve" }, casillas.map(x => x.etiqueta), guardar));
+}
+
+// Etiqueta corta de un colectivo de turnos (CT, CP...): la usan las celdas de quien trabaja en varios puestos
+function filaAbreviatura(c) {
+    const input = el("input", { type: "text", maxlength: "4", class: "input-corto", "aria-label": `Abreviatura de ${c.nombre}` });
+    input.value = c.abreviatura || "";
+    const guardar = el("button", { type: "button", class: "btn-secundario", text: "Guardar" });
+    guardar.addEventListener("click", async () => {
+        const v = input.value.trim().toUpperCase();
+        if (v.length < 1 || v.length > 4) { mostrarAviso("La abreviatura debe tener entre 1 y 4 letras.", true); return; }
+        guardar.disabled = true;
+        const { error } = await supabaseClient.from("colectivos").update({ abreviatura: v }).eq("codigo", c.codigo);
+        guardar.disabled = false;
+        if (error) { console.error(error); mostrarAviso("No se pudo guardar la abreviatura. ¿Falta ejecutar el script de la fase 24 en Supabase?" + detalleError(error), true); return; }
+        c.abreviatura = v;
+        input.value = v;
+        mostrarAviso(`${c.nombre}: abreviatura ${v}.`, false);
+    });
+    return el("div", { class: "admin-fila-solapes" },
+        el("label", { class: "fila-horas" },
+            el("span", { class: "fila-horas-nombre", text: "Abreviatura (para quien trabaja en varios puestos)" }), input),
+        guardar);
+}
+
 const MENSAJES_SUBGRUPO = {
     nombre_repetido: "Ya existe un subgrupo con ese nombre.",
     datos_invalidos: "El nombre debe tener entre 1 y 40 caracteres.",
     tiene_empleados: "Primero pasa a otro subgrupo a los empleados que tiene.",
     no_permitido: "Ese subgrupo no se puede cambiar.",
     en_uso: "Ese subgrupo tiene datos asociados y no se puede borrar.",
-    no_autorizado: "No tienes permiso para hacer esto."
+    no_autorizado: "No tienes permiso para hacer esto.",
+    sirve_invalido: "Elige al menos un colectivo de turnos al que sirva."
 };
 
 async function llamarSubgrupo(funcion, args, textoOk, antesDeRecargar) {
@@ -198,7 +265,7 @@ function filaGestionSubgrupo(c, puedeBorrar = true) {
         await llamarSubgrupo("admin_renombrar_subgrupo", { p_codigo: c.codigo, p_nombre: nuevo }, `Subgrupo renombrado a «${nuevo.trim()}».`);
     });
     const botones = [renombrar];
-    if (puedeBorrar && c.tipo === "otro") {
+    if (puedeBorrar && (c.tipo === "otro" || c.tipo === "multiple")) {
         const borrar = el("button", { type: "button", class: "btn-peligro", text: "🗑️ Borrar subgrupo" });
         borrar.addEventListener("click", async () => {
             if (!confirm(`¿Borrar el subgrupo «${c.nombre}»? Solo se puede si no tiene empleados.`)) return;
@@ -362,7 +429,7 @@ function mostrarFormularioEmpleado(emp) {
         el("span", { text: "Enseñarle su resumen de horas anuales y excesos (los colectivos de turnos siempre lo ven)" }));
     const actualizarVerHoras = () => {
         const c = buscarColectivo(selectColectivo.value);
-        filaVerHoras.style.display = esNuevo || (c && c.tipo === "turnos") ? "none" : "";
+        filaVerHoras.style.display = esNuevo || (c && (c.tipo === "turnos" || c.tipo === "multiple")) ? "none" : "";
     };
     selectColectivo.addEventListener("change", actualizarVerHoras);
     actualizarVerHoras();

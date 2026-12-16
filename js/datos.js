@@ -20,15 +20,21 @@ function colectivosVisiblesAnual() {
     const yo = typeof obtenerEmpleadoActual === "function" ? obtenerEmpleadoActual() : null;
     if (!yo) return [];
     const ver = yo.anualVer || [];
-    return colectivos.filter(c => c.codigo === yo.colectivo || ver.includes(c.codigo) || ver.includes("g:" + grupoDeColectivo(c)));
+    // Quien es de un colectivo de turno múltiple ve también el anual de los colectivos a los que sirve
+    const propio = buscarColectivo(yo.colectivo);
+    const sirve = propio && propio.tipo === "multiple" ? propio.sirve : [];
+    return colectivos.filter(c => c.codigo === yo.colectivo || sirve.includes(c.codigo) || ver.includes(c.codigo) || ver.includes("g:" + grupoDeColectivo(c)));
 }
 
 function grupoDeColectivo(colectivo) {
-    return colectivo && colectivo.tipo === "turnos" ? "turnos" : "jornada";
+    // El turno múltiple (titular de varios colectivos de turnos) cuenta como personal a turnos
+    return colectivo && (colectivo.tipo === "turnos" || colectivo.tipo === "multiple") ? "turnos" : "jornada";
 }
 
 // colectivos = [{ codigo, nombre, icono, puesto, patron, diasSolape, tipo, empleados: [{ id, nombre, iniciales, inicio, colectivo, activo, orden, marcas }] }]
-// tipo: 'turnos' (jefes de turno, operadores de control y de campo), 'correturnos' u 'otro'.
+// tipo: 'turnos' (jefes de turno, operadores de control y de campo), 'correturnos', 'otro' o 'multiple'
+// (turno múltiple: titulares de varios colectivos de turnos; en `sirve` están los códigos de esos colectivos).
+// abreviatura: etiqueta corta de un colectivo de turnos (CT, CP...).
 // marcas: marcas de arriba de la celda que ese empleado puede usar (D, CTD, CT1... CTY); vacío = celda entera.
 // verHoras: el administrador le activa el resumen de horas anuales y excesos (los colectivos de turnos lo ven siempre).
 // Los empleados dados de baja solo los ve el administrador, y no aparecen en los calendarios.
@@ -81,6 +87,8 @@ async function leerMaestros() {
             puesto: c.puesto,
             patron: c.patron,
             diasSolape: c.dias_solape,
+            abreviatura: c.abreviatura || null,
+            sirve: Array.isArray(c.sirve) ? c.sirve : [],
             tipo: c.tipo || (c.codigo === "correturnos" ? "correturnos" : c.codigo === "jornada" ? "otro" : "turnos"),
             empleados: re.data
                 .filter(e => e.colectivo === c.codigo)

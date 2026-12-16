@@ -472,6 +472,7 @@ function nombresY(lista) {
 // Aviso de cobertura de un turno de 24 horas (M, T, N), o null
 function avisoCobertura(empleado, colectivo, fechaISO, nuevo, cubre) {
     if (!["M", "T", "N"].includes(nuevo)) return null;
+    if (esTurnoMultiple(empleado)) return null;   // titulares del puesto: no son un refuerzo, no hay hueco que avisar
     const turno = TURNOS[nuevo].texto.toLowerCase();
     const fecha = formatoCorto(fechaISO);
     // cuántos tienen ese turno por ciclo y cuántos lo tienen ahora (con cambios manuales)
