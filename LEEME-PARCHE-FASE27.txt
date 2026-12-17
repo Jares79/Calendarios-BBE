@@ -1,0 +1,23 @@
+FASE 27 · Cambios de turno con el turno múltiple  (sw.js: bbe-v36)
+
+QUÉ HACE
+- Las personas del turno múltiple (IKA, OMT, HGL, AEG) pueden pedir cambios de turno a:
+    · la gente de los colectivos de turnos a los que sirven (Control, Campo),
+    · y a las demás del turno múltiple.
+  Y los de Control y Campo pueden pedírselos a ellas.
+- El puesto viaja con el turno:
+    · si una persona del turno múltiple recibe un M, T o N de alguien de Control, queda trabajando en Control ese día (y igual con Campo);
+    · entre dos del turno múltiple, cada una recibe el turno con su puesto (CT o CP);
+    · quien es de Control o Campo recibe el turno normal.
+- Un M, T o N del turno múltiple solo se puede ceder a alguien del colectivo donde ese día trabaja.
+  Ejemplo: si IKA hace T en Campo el 2 de febrero, no aparece como opción para alguien de Control ese día.
+  Los días sin puesto (P, I, F, V...) se pueden cambiar con cualquiera de los colectivos que sirve.
+- Los cambios de Control, Campo, Jefes y correturnos no cambian.
+
+ORDEN
+1. Supabase → SQL Editor → pegar supabase/fase27-cambios-multiple.sql → Run (se puede repetir; solo cambia 2 funciones).
+2. Subir a la rama develop los ficheros de este zip (sw.js, js/cambios.js, js/turnos.js).
+3. Probar: IKA pide un cambio a alguien de Control un día en que IKA trabaja en Control; el otro acepta; mira que IKA queda con la etiqueta CT.
+
+DESHACER
+Volver a ejecutar fase23-cubre-colectivo.sql (responder_cambio) y fase9-reorganizacion.sql (crear_cambios) deja las funciones como antes.

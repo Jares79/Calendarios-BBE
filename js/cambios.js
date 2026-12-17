@@ -33,11 +33,15 @@ function esCorreturnos(colectivo) {
     return !!colectivo && colectivo.tipo === "correturnos";
 }
 
+function esMultiple(colectivo) {
+    return !!colectivo && colectivo.tipo === "multiple";
+}
+
 function puedeUsarCambios() {
     if (!usuarioActual || esPerfilFamiliar()) return false;
     const yo = obtenerEmpleadoActual();
     const colectivo = yo ? buscarColectivo(yo.colectivo) : null;
-    return esColectivoDeTurnos(colectivo) || esCorreturnos(colectivo);
+    return esColectivoDeTurnos(colectivo) || esCorreturnos(colectivo) || esMultiple(colectivo);
 }
 
 // Compañeros a los que puedo pedir un cambio: los de mi colectivo de turnos y, además, los correturnos
@@ -45,8 +49,15 @@ function puedeUsarCambios() {
 // Un correturno puede pedirlo a cualquiera de los tres colectivos de turnos.
 function candidatosCambio(yo) {
     const miColectivo = buscarColectivo(yo.colectivo);
+    // Turno múltiple: la gente de los colectivos a los que sirve y los demás de su turno múltiple.
+    // Un colectivo de turnos también puede pedirles a ellos (si le sirven).
+    if (esMultiple(miColectivo)) {
+        const servidos = colectivos.filter(c => esColectivoDeTurnos(c) && (miColectivo.sirve || []).includes(c.codigo));
+        return [miColectivo, ...servidos].flatMap(c => empleadosActivos(c)).filter(e => e.id !== yo.id);
+    }
+    const multiples = colectivos.filter(c => esMultiple(c) && esColectivoDeTurnos(miColectivo) && (c.sirve || []).includes(miColectivo.codigo));
     const colectivosValidos = esColectivoDeTurnos(miColectivo)
-        ? [miColectivo, ...colectivos.filter(esCorreturnos)]
+        ? [miColectivo, ...colectivos.filter(esCorreturnos), ...multiples]
         : colectivos.filter(esColectivoDeTurnos);
     return colectivosValidos.flatMap(c => empleadosActivos(c)).filter(e => e.id !== yo.id);
 }
@@ -57,6 +68,15 @@ function turnoOfrecible(yo, empleado, codigo) {
     if (esCorreturnos(buscarColectivo(empleado.colectivo)) && esColectivoDeTurnos(buscarColectivo(yo.colectivo))) {
         return ["M", "T", "N"].includes(codigo);
     }
+    return true;
+}
+
+// El turno múltiple lleva el puesto con su M, T o N: solo se cede a quien trabaja en ese puesto.
+// «a» da el turno infoA a «b» y recibe infoB.
+function puestoCompatible(a, infoA, b, infoB) {
+    const ca = buscarColectivo(a.colectivo), cb = buscarColectivo(b.colectivo);
+    if (esMultiple(ca) && esColectivoDeTurnos(cb) && TURNOS_QUE_CUBREN.includes(infoA.codigo) && infoA.cubre !== cb.codigo) return false;
+    if (esColectivoDeTurnos(ca) && esMultiple(cb) && TURNOS_QUE_CUBREN.includes(infoB.codigo) && infoB.cubre !== ca.codigo) return false;
     return true;
 }
 
@@ -139,8 +159,11 @@ function aplicarDiasEnPantalla(solicitud) {
     const sol = buscarEmpleadoPorId(solicitud.solicitante_id);
     const des = buscarEmpleadoPorId(solicitud.destinatario_id);
     cambiosDatos.dias.filter(d => d.solicitud_id === solicitud.id).forEach(d => {
-        ponerExcepcionEnMemoria(solicitud.solicitante_id, d.fecha, d.codigo_destinatario, colectivoQueCubre(sol, des, d.codigo_destinatario));
-        ponerExcepcionEnMemoria(solicitud.destinatario_id, d.fecha, d.codigo_solicitante, colectivoQueCubre(des, sol, d.codigo_solicitante));
+        // se calculan los dos puestos antes de escribir (entre dos del turno múltiple cada uno recibe el del otro)
+        const cubreSol = colectivoQueCubre(sol, des, d.codigo_destinatario, d.fecha);
+        const cubreDes = colectivoQueCubre(des, sol, d.codigo_solicitante, d.fecha);
+        ponerExcepcionEnMemoria(solicitud.solicitante_id, d.fecha, d.codigo_destinatario, cubreSol);
+        ponerExcepcionEnMemoria(solicitud.destinatario_id, d.fecha, d.codigo_solicitante, cubreDes);
     });
 }
 
@@ -266,7 +289,7 @@ async function abrirSolicitudCambio(fechas) {
         const miInfo = infoTurno(fecha, yo);
         const opciones = companeros
             .map(emp => ({ emp, info: infoTurno(fecha, emp) }))
-            .filter(x => turnoOfrecible(yo, x.emp, x.info.codigo) && x.info.codigo !== miInfo.codigo);
+            .filter(x => turnoOfrecible(yo, x.emp, x.info.codigo) && x.info.codigo !== miInfo.codigo && puestoCompatible(yo, miInfo, x.emp, x.info));
         const select = el("select", { "aria-label": `Compañero para el ${fechaLarga(fecha)}` },
             opciones.length ? crearOpciones(opciones) : el("option", { value: "", text: "Nadie disponible" })
         );
@@ -518,9 +541,9 @@ async function pedirDeshacer(empleado, afectadas) {
     const grupos = new Map();
     const noPosibles = [];
     afectadas.forEach(a => {
-        const mio = infoTurno(a.fecha, empleado).codigo;
-        const suyo = infoTurno(a.fecha, a.otro).codigo;
-        if (!turnoOfrecible(empleado, a.otro, suyo) || suyo === mio) { noPosibles.push(`${formatoCorto(a.fecha)} (${a.otro.nombre})`); return; }
+        const infoMio = infoTurno(a.fecha, empleado), infoSuyo = infoTurno(a.fecha, a.otro);
+        const mio = infoMio.codigo, suyo = infoSuyo.codigo;
+        if (!turnoOfrecible(empleado, a.otro, suyo) || suyo === mio || !puestoCompatible(empleado, infoMio, a.otro, infoSuyo)) { noPosibles.push(`${formatoCorto(a.fecha)} (${a.otro.nombre})`); return; }
         if (!grupos.has(a.otro.id)) grupos.set(a.otro.id, { otro: a.otro, dias: [] });
         grupos.get(a.otro.id).dias.push({ fecha: a.fecha, codigo_solicitante: mio, codigo_destinatario: suyo });
     });

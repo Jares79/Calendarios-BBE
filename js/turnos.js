@@ -320,10 +320,15 @@ function requiereColectivoQueCubre(empleado) {
 }
 
 // Colectivo que queda anotado cuando un cubridor recibe un M, T o N de alguien de un colectivo de turnos
-function colectivoQueCubre(receptor, otro, codigo) {
+function colectivoQueCubre(receptor, otro, codigo, fechaISO) {
     if (!TURNOS_QUE_CUBREN.includes(codigo) || !receptor || !otro || !esCubridor(receptor)) return null;
     const c = buscarColectivo(otro.colectivo);
-    return c && c.tipo === "turnos" ? c.codigo : null;
+    if (c && c.tipo === "turnos") return c.codigo;
+    // Turno múltiple que recibe el turno de otro del turno múltiple: se queda con el puesto de ese turno
+    if (c && c.tipo === "multiple" && esTurnoMultiple(receptor) && fechaISO) {
+        return excepcionesCubre.get(claveExcepcion(otro.id, fechaISO)) || null;
+    }
+    return null;
 }
 
 // Pone un turno manual en la memoria (con el colectivo que cubre, si lo hay)

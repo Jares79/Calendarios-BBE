@@ -188,9 +188,18 @@
         const y = emp(me), d = emp(a.p_destinatario);
         if (!y || !d || y.id===d.id) return no('destinatario_invalido');
         const tur = c => db.colectivos.find(x=>x.codigo===c).tipo==='turnos';
-        if (!((tur(y.colectivo) && y.colectivo===d.colectivo) || (db.colectivos.find(x=>x.codigo===y.colectivo).tipo==='correturnos' && tur(d.colectivo)) || (tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos'))) return no(tur(y.colectivo)||y.colectivo==='correturnos' ? 'destinatario_invalido' : 'colectivo_no_permitido');
+        const cy = db.colectivos.find(x=>x.codigo===y.colectivo), cd = db.colectivos.find(x=>x.codigo===d.colectivo);
+        const exc = (e,f) => db.excepciones.find(r=>r.empleado_id===e && r.fecha===f);
+        const mult = (cy.tipo==='multiple' && ((cd.tipo==='multiple' && cy.codigo===cd.codigo) || (cd.tipo==='turnos' && (cy.sirve||[]).includes(cd.codigo)))) || (cy.tipo==='turnos' && cd.tipo==='multiple' && (cd.sirve||[]).includes(cy.codigo));
+        if (mult) { for (const x of a.p_dias) {
+            if (cy.tipo==='multiple' && cd.tipo==='turnos' && ['M','T','N'].includes(x.codigo_solicitante) && (exc(y.id,x.fecha)||{}).cubre!==cd.codigo) return no('datos_invalidos');
+            if (cy.tipo==='turnos' && cd.tipo==='multiple' && ['M','T','N'].includes(x.codigo_destinatario) && (exc(d.id,x.fecha)||{}).cubre!==cy.codigo) return no('datos_invalidos');
+            if (x.fecha <= hoy) return no('fecha_pasada');
+        } }
+        else if (cy.tipo==='multiple' || cd.tipo==='multiple') return no('destinatario_invalido');
+        if (!mult) if (!((tur(y.colectivo) && y.colectivo===d.colectivo) || (db.colectivos.find(x=>x.codigo===y.colectivo).tipo==='correturnos' && tur(d.colectivo)) || (tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos'))) return no(tur(y.colectivo)||y.colectivo==='correturnos' ? 'destinatario_invalido' : 'colectivo_no_permitido');
         for (const x of a.p_dias) {
-          if (tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos' && !['M','T','N'].includes(x.codigo_destinatario)) return no('datos_invalidos');
+          if (!mult && tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos' && !['M','T','N'].includes(x.codigo_destinatario)) return no('datos_invalidos');
           if (x.fecha <= hoy) return no('fecha_pasada');
           if (db.cambios_solicitudes.some(s => s.estado==='pendiente' && db.cambios_dias.some(q => q.solicitud_id===s.id && q.fecha===x.fecha) && [s.solicitante_id,s.destinatario_id].some(i => i===y.id||i===d.id))) return no('ya_hay_solicitud');
         }
@@ -211,8 +220,12 @@
         if (s.estado!=='pendiente') return no('ya_cerrada');
         if (s.primer_dia <= hoy) { s.estado='caducada'; s.cerrada_en=nowIso; return no('caducada'); }
         if (a.p_aceptar) db.cambios_dias.filter(d=>d.solicitud_id===s.id).forEach(d => {
-          const put = (e,c) => { const r = db.excepciones.find(x=>x.empleado_id===e && x.fecha===d.fecha); if (r) r.codigo=c; else db.excepciones.push({ empleado_id:e, fecha:d.fecha, codigo:c }); };
-          put(s.solicitante_id, d.codigo_destinatario); put(s.destinatario_id, d.codigo_solicitante);
+          const put = (e,c,cub) => { const r = db.excepciones.find(x=>x.empleado_id===e && x.fecha===d.fecha); if (r) { r.codigo=c; if (cub!==undefined) r.cubre=cub; } else db.excepciones.push({ empleado_id:e, fecha:d.fecha, codigo:c, cubre:cub||null }); };
+          const em = i => db.empleados.find(x=>x.id===i), ct = i => db.colectivos.find(x=>x.codigo===em(i).colectivo), cb = (i) => (db.excepciones.find(x=>x.empleado_id===i && x.fecha===d.fecha)||{}).cubre||null;
+          const mtn = c => ['M','T','N'].includes(c);
+          const cubSol = ct(s.solicitante_id).tipo==='multiple' && mtn(d.codigo_destinatario) ? (ct(s.destinatario_id).tipo==='turnos' ? ct(s.destinatario_id).codigo : ct(s.destinatario_id).tipo==='multiple' ? cb(s.destinatario_id) : null) : undefined;
+          const cubDes = ct(s.destinatario_id).tipo==='multiple' && mtn(d.codigo_solicitante) ? (ct(s.solicitante_id).tipo==='turnos' ? ct(s.solicitante_id).codigo : ct(s.solicitante_id).tipo==='multiple' ? cb(s.solicitante_id) : null) : undefined;
+          put(s.solicitante_id, d.codigo_destinatario, cubSol); put(s.destinatario_id, d.codigo_solicitante, cubDes);
           const h = db.cambios_hechos;
           if (h.some(x => x.empleado_id===s.solicitante_id && x.fecha===d.fecha && x.con_empleado_id===s.destinatario_id && x.codigo_cedido===d.codigo_destinatario)) {
             db.cambios_hechos = h.filter(x => !(x.fecha===d.fecha && [s.solicitante_id,s.destinatario_id].includes(x.empleado_id)));
