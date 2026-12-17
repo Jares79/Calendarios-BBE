@@ -367,12 +367,13 @@ async function verCalendario(anioParam, colectivoParam) {
                 return;
             }
             const titulo = `${emp.nombre} · ${formatearFecha(iso)} (${nombreDia}): ${info.texto}${info.marca ? " · " + info.marca.texto : ""}`;
-            const interior = info.partida
+            const sinPartir = esTurnoMultiple(emp);   // turno múltiple: solo la letra del turno, sin celda partida ni marcas de semana
+            const interior = info.partida && !sinPartir
                 ? `<span class="tm-arriba ${info.marca ? info.marca.clase : "sin-marca"}">${info.marca ? esc(info.marca.codigo) : ""}</span><span class="tm-abajo">${esc(inicial(info))}</span>`
                 : esc(inicial(info));
             html += `
                 <td class="celda-turno">
-                    <button type="button" class="td-celda-turno ${info.clase}${claseLargo(info)}${info.manual && !esTurnoMultiple(emp) ? " editado" : ""}${info.partida ? " con-marca" : ""}" data-fecha="${iso}" data-emp="${esc(emp.id)}" title="${esc(titulo)}">${interior}</button>
+                    <button type="button" class="td-celda-turno ${info.clase}${claseLargo(info)}${info.manual && !esTurnoMultiple(emp) ? " editado" : ""}${info.partida && !sinPartir ? " con-marca" : ""}" data-fecha="${iso}" data-emp="${esc(emp.id)}" title="${esc(titulo)}">${interior}</button>
                 </td>
             `;
         });

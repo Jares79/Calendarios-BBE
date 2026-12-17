@@ -123,7 +123,7 @@ function desplegableSubgrupo(c) {
     // Colectivos de turnos: cuántos solapes al año tiene cada persona (0 = no se muestran en su resumen)
     if (c.tipo === "turnos") contenido.push(filaSolapes(c), filaAbreviatura(c));
     // Turno múltiple: a qué colectivos de turnos sirve, renombrar y borrar
-    if (c.tipo === "multiple") contenido.push(filaSirve(c), filaGestionSubgrupo(c));
+    if (c.tipo === "multiple") contenido.push(filaBorrador(c), filaSirve(c), filaGestionSubgrupo(c));
     // Subgrupos creados por el administrador: renombrar y borrar
     if (c.tipo === "otro" && c.codigo !== "jornada") contenido.push(filaGestionSubgrupo(c));
     // El colectivo base de jornada partida se puede renombrar, pero no borrar
@@ -185,6 +185,28 @@ function formularioNuevoTurnoMultiple() {
             (datos) => { gruposAbiertos.add("g:turnos"); if (datos.codigo) gruposAbiertos.add("c:" + datos.codigo); });
     });
     return form;
+}
+
+// Borrador: mientras esté marcado, solo lo ven los administradores y las personas de este colectivo
+function filaBorrador(c) {
+    const caja = el("input", { type: "checkbox" });
+    caja.checked = !!c.oculto;
+    caja.addEventListener("change", async () => {
+        caja.disabled = true;
+        const { error } = await supabaseClient.from("colectivos").update({ oculto: caja.checked }).eq("codigo", c.codigo);
+        caja.disabled = false;
+        if (error) {
+            console.error(error);
+            caja.checked = !caja.checked;
+            mostrarAviso("No se pudo cambiar. ¿Falta ejecutar el script de la fase 26 en Supabase?" + detalleError(error), true);
+            return;
+        }
+        c.oculto = caja.checked;
+        mostrarAviso(c.oculto ? `${c.nombre}: en borrador, solo lo ves tú y sus integrantes.` : `${c.nombre}: ya lo ven todos los usuarios.`, false);
+    });
+    return el("div", { class: "admin-fila-solapes" },
+        el("label", { class: "fila-horas" }, caja,
+            el("span", { class: "fila-horas-nombre", text: " Borrador (solo lo ven administradores y sus integrantes)" })));
 }
 
 function filaSirve(c) {

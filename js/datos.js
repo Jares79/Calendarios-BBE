@@ -88,6 +88,7 @@ async function leerMaestros() {
             patron: c.patron,
             diasSolape: c.dias_solape,
             abreviatura: c.abreviatura || null,
+            oculto: !!c.oculto,
             sirve: Array.isArray(c.sirve) ? c.sirve : [],
             tipo: c.tipo || (c.codigo === "correturnos" ? "correturnos" : c.codigo === "jornada" ? "otro" : "turnos"),
             empleados: re.data

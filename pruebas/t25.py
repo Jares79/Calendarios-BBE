@@ -113,7 +113,7 @@ with sync_playwright() as p:
     # anual
     pg.evaluate("verCalendario(2027,'control')"); pg.wait_for_selector('.tabla-anual-unificada')
     comprobar('el anual no lleva etiquetas de puesto ni iconos de cambio', pg.locator('.td-etiqueta-puesto').count()==0 and pg.locator('.td-celda-turno.editado').count()==0)
-    comprobar('en el anual de Control sale la marca Xct / Yct arriba de la celda', pg.evaluate("[...document.querySelectorAll('.tm-arriba')].some(x=>/^(Xct|Yct)$/.test(x.textContent))"))
+    comprobar('en el anual de Control NO salen celdas partidas ni marcas de semana (solo las letras)', pg.locator('.tm-arriba').count()==0 and pg.locator('.td-celda-turno.con-marca').count()==0)
     comprobar('sin errores de JavaScript', not errs, str(errs)); b.close()
 
     print('5) Marcas de administración')
