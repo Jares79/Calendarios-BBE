@@ -131,7 +131,7 @@ begin
     if v_malo is not null then
         return jsonb_build_object('ok', false, 'motivo', 'fecha_invalida', 'detalle', v_malo);
     end if;
-    update _imp set fecha = f::date;
+    update _imp set fecha = f::date where ord is not null;   -- (Supabase no admite UPDATE sin WHERE)
     select 'fila ' || (ord + 1) || ': ' || f into v_malo from _imp where fecha not between date '2020-01-01' and date '2100-12-31' order by ord limit 1;
     if v_malo is not null then
         return jsonb_build_object('ok', false, 'motivo', 'fecha_invalida', 'detalle', v_malo);

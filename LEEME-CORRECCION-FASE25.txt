@@ -1,8 +1,9 @@
-CORRECCIÓN DE LA FASE 25 (importar cuadrante)
-=============================================
-1. Supabase > SQL Editor: pega y ejecuta de nuevo  supabase/fase25-marcas-importar.sql  (se puede repetir sin problema).
-2. Sube js/importar.js a GitHub (develop), sustituyendo el que hay.
-3. Vuelve a probar Administración > Importar cuadrante.
+CORRECCIÓN DE LA FASE 25 (importar cuadrante) · 2ª
+===================================================
+Causa del error «UPDATE requires a WHERE clause»: Supabase no admite un UPDATE sin WHERE cuando se llama desde la app.
+Solo hay que ejecutar de nuevo el SQL (la app no cambia respecto a la corrección anterior):
 
-Cambios: la comprobación de fechas del servidor ya no esconde otros errores bajo «Hay una fecha que no es válida»;
-ahora dice qué fila y qué valor falla, y si Supabase devuelve otro error lo enseña tal cual.
+1. Supabase > SQL Editor: pega y ejecuta  supabase/fase25-marcas-importar.sql  (se puede repetir sin problema).
+2. Vuelve a probar Administración > Importar cuadrante con el mismo CSV.
+
+(Si todavía no habías subido js/importar.js de la corrección anterior, súbelo también: va en este zip.)
