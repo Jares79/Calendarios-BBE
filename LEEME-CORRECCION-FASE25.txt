@@ -1,0 +1,8 @@
+CORRECCIÓN DE LA FASE 25 (importar cuadrante)
+=============================================
+1. Supabase > SQL Editor: pega y ejecuta de nuevo  supabase/fase25-marcas-importar.sql  (se puede repetir sin problema).
+2. Sube js/importar.js a GitHub (develop), sustituyendo el que hay.
+3. Vuelve a probar Administración > Importar cuadrante.
+
+Cambios: la comprobación de fechas del servidor ya no esconde otros errores bajo «Hay una fecha que no es válida»;
+ahora dice qué fila y qué valor falla, y si Supabase devuelve otro error lo enseña tal cual.

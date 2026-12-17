@@ -177,7 +177,8 @@ function verImportarCuadrante() {
         boton.textContent = "Importar";
         if (error || !data || !data.ok) {
             if (error) console.error("Error al importar el cuadrante:", error);
-            const motivo = data && data.motivo ? (MOTIVOS_IMPORTAR[data.motivo] || data.motivo) : "No se pudo importar. ¿Falta ejecutar el script de la fase 25 en Supabase?";
+            const motivo = data && data.motivo ? (MOTIVOS_IMPORTAR[data.motivo] || data.motivo)
+                : "No se pudo importar. ¿Falta ejecutar el script de la fase 25 en Supabase?" + (error ? ` (${error.message || error.code || "error"})` : "");
             pintarErrores([motivo + (data && data.detalle ? ` (${data.detalle})` : "")], "No se ha cambiado nada");
             boton.disabled = false;
             return;

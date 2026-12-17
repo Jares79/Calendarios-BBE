@@ -110,6 +110,7 @@ begin
         return jsonb_build_object('ok', false, 'motivo', 'datos_invalidos', 'detalle', 'filas: ' || v_n);
     end if;
 
+    drop table if exists _imp;
     create temp table _imp (
         ord int, f text, ini text, t text, pu text, m text,
         fecha date, emp uuid, cubre text
@@ -121,16 +122,16 @@ begin
            btrim(coalesce(x.fila ->> 'marca', ''))
       from jsonb_array_elements(p_filas) with ordinality as x(fila, ord);
 
-    -- fechas
-    select 'fila ' || (ord + 1) || ': ' || f into v_malo from _imp where f !~ '^\d{4}-\d{2}-\d{2}$' order by ord limit 1;
+    -- fechas: aaaa-mm-dd, con mes y día que existen (se comprueba antes de convertir, sin capturar errores)
+    select 'fila ' || (ord + 1) || ': ' || f into v_malo from _imp
+     where case when f ~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
+                then substr(f, 9, 2)::int > extract(day from (make_date(substr(f, 1, 4)::int, substr(f, 6, 2)::int, 1) + interval '1 month' - interval '1 day'))
+                else true end
+     order by ord limit 1;
     if v_malo is not null then
         return jsonb_build_object('ok', false, 'motivo', 'fecha_invalida', 'detalle', v_malo);
     end if;
-    begin
-        update _imp set fecha = f::date;
-    exception when others then
-        return jsonb_build_object('ok', false, 'motivo', 'fecha_invalida');
-    end;
+    update _imp set fecha = f::date;
     select 'fila ' || (ord + 1) || ': ' || f into v_malo from _imp where fecha not between date '2020-01-01' and date '2100-12-31' order by ord limit 1;
     if v_malo is not null then
         return jsonb_build_object('ok', false, 'motivo', 'fecha_invalida', 'detalle', v_malo);
