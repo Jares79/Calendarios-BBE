@@ -93,8 +93,12 @@ async function pintarMiAnio(anio) {
                 el("h2", { text: `Año ${anio}` }),
                 el("p", { class: "anio-sub", text: `${empleado.nombre}${colectivo ? " · " + colectivo.puesto : ""}` })
             ),
-            el("button", { type: "button", class: "btn-secundario", text: "Volver", onclick: cerrarVistaResultado })
+            el("div", { class: "cab-acciones" },
+                typeof botonCompartir === "function" ? botonCompartir("anio") : null,
+                el("button", { type: "button", class: "btn-secundario", text: "Volver", onclick: cerrarVistaResultado })
+            )
         ),
+        el("div", { id: "cabImpresionAnio", class: "solo-impresion" }),
         el("div", { class: "anio-nav" },
             flecha("‹", "Año anterior", anio - 1, anio <= ANIO_MIN),
             el("strong", { class: "anio-nav-texto", text: String(anio) }),

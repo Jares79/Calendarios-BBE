@@ -1,0 +1,18 @@
+PARCHE FASE 29 · Aviso de versión nueva + Guardar / Compartir / Imprimir (imagen y PDF)
+No lleva SQL. Sube los archivos a GitHub (develop primero, luego main) respetando carpetas.
+
+Archivos:
+  sw.js (bbe-v40) · index.html · css/styles.css · js/app.js · js/anio.js · js/compartir.js (nuevo) · pruebas/t29.py · pruebas/t28.py
+
+OJO: index.html es el tuyo con la etiqueta google-site-verification (se ha conservado).
+
+Qué hace:
+  1) Aviso "Hay una versión nueva de la app" con botones Actualizar / Luego (no recarga sola).
+  2) Un botón pequeño (icono de compartir) junto a las flechas del mes, y otro en Mi año.
+     Al pulsarlo sale un menú con dos bloques, Imagen y PDF, y en cada uno: Guardar · Compartir · Imprimir.
+     - Imagen: PNG con tu nombre, mes/año, celdas partidas como en pantalla y leyenda corta.
+     - PDF: archivo PDF (una hoja A4) para guardar o compartir; "Imprimir" del PDF usa la impresión del navegador.
+     - Compartir abre el menú del móvil (WhatsApp, correo...). Si el dispositivo no puede, guarda el archivo.
+
+Ajustes finales: el mes queda centrado (hay un hueco a la izquierda igual al botón de compartir);
+la imagen del año es 4 columnas x 3 filas y el PDF del año es una hoja A4 vertical, 3 columnas x 4 filas.

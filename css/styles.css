@@ -1822,3 +1822,58 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .formulario-novedad h3 { margin: 0; font-size: 1rem; }
 .formulario-novedad input, .formulario-novedad textarea { width: 100%; font: inherit; padding: 10px; }
 .btn-peligro-texto { color: var(--peligro); }
+
+/* ===== Fase 29: compartir, imprimir y aviso de versión nueva ===== */
+.acciones-mes:empty { display: none; }
+.acciones-mes { display: inline-flex; }
+/* Hueco igual al del botón de compartir, a la izquierda, para que el mes siga centrado */
+.barraMes::before { content: ""; width: 44px; flex: 0 0 auto; }
+.cab-acciones { display: flex; align-items: center; gap: 8px; }
+.grupo-compartir { margin: 12px 0; }
+.grupo-compartir h4 { margin: 0 0 6px; font-size: 1rem; }
+.grupo-compartir-botones { display: flex; gap: 8px; }
+.grupo-compartir-botones .btn-secundario { flex: 1 1 0; min-width: 0; padding: 10px 4px; font-size: 0.9rem; }
+@media (max-width: 480px) {
+    .barraMes { gap: 2px; }
+    .barraMes h3 { min-width: 0; flex: 0 1 auto; font-size: clamp(1rem, 4.9vw, 1.45rem); padding: 4px 0; }
+    .barraMes .btn-icono { width: 30px; height: 30px; flex: 0 0 auto; }
+    .barraMes::before { width: 30px; }
+}
+.solo-impresion { display: none; }
+
+.aviso-version {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 3000;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 12px 14px; border-radius: 12px;
+    background: var(--superficie); color: var(--tinta);
+    border: 1px solid var(--linea); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.aviso-version span { flex: 1 1 160px; font-weight: 600; }
+
+@media print {
+    @page { margin: 12mm; }
+    body[data-imprimir] { background: #fff !important; color: #000 !important; }
+    body[data-imprimir] * { visibility: hidden !important; }
+    body[data-imprimir="mes"] #cardCalendario,
+    body[data-imprimir="mes"] #cardCalendario *,
+    body[data-imprimir="anio"] #resultado,
+    body[data-imprimir="anio"] #resultado * { visibility: visible !important; }
+    body[data-imprimir="mes"] #cardCalendario,
+    body[data-imprimir="anio"] #resultado { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; box-shadow: none; border: 0; background: #fff !important; }
+    body[data-imprimir] .no-imprimir,
+    body[data-imprimir] .barraMes,
+    body[data-imprimir] .acciones-mes,
+    body[data-imprimir] .anio-nav,
+    body[data-imprimir] .resultado-cabecera,
+    body[data-imprimir] #selectorMes { display: none !important; }
+    body[data-imprimir] .solo-impresion { display: block !important; margin: 0 0 10px; }
+    body[data-imprimir] .solo-impresion h2 { margin: 0 0 4px; font-size: 20pt; color: #000; }
+    body[data-imprimir] .solo-impresion p { margin: 0; font-size: 10pt; color: #333; }
+    body[data-imprimir] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body[data-imprimir="mes"] .calendario-grid { height: auto !important; gap: 4px; }
+    body[data-imprimir="mes"] .dia-calendario { height: 22mm !important; min-height: 0 !important; }
+    body[data-imprimir] .dia-calendario, body[data-imprimir] .cuadro-dia, body[data-imprimir] .mes-mini { break-inside: avoid; }
+    body[data-imprimir="anio"] .anio-meses { grid-template-columns: repeat(3, 1fr) !important; gap: 6mm !important; }
+    body[data-imprimir="anio"] .mes-mini { box-shadow: none; padding: 4px 6px; }
+    body[data-imprimir="anio"] .anio-totales { font-size: 8pt; }
+}

@@ -201,6 +201,7 @@ async function iniciarApp() {
     prepararPanelAdmin();    // solo administradores
     prepararPanelHoras();    // sección Horas del menú
     iniciarCambios();        // solicitudes de cambio entre compañeros (globo de avisos)
+    if (typeof iniciarCompartir === "function") iniciarCompartir();   // botones de compartir / imprimir
     if (typeof iniciarNovedades === "function") iniciarNovedades();   // tablón de novedades (punto rojo)
     iniciarSincronizacion(); // los cambios de los demás llegan solos (Realtime) y al volver a la app
 
@@ -237,7 +238,27 @@ async function cerrarSesion() {
 // App instalable: el service worker solo guarda los archivos de la propia web para abrirla más rápido.
 // Los datos siempre se piden a Supabase.
 if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-        navigator.serviceWorker.register("sw.js").catch(err => console.warn("Service worker no registrado:", err));
+    // Si ya había una versión controlando la página y llega otra, se avisa (no se recarga sola: así no se pierde nada a medias)
+    const habiaControlador = !!navigator.serviceWorker.controller;
+    let avisada = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (habiaControlador && !avisada) { avisada = true; mostrarAvisoVersion(); }
     });
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").then(reg => {
+            const buscar = () => { try { reg.update(); } catch (e) { /* sin red */ } };
+            document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") buscar(); });
+            setInterval(buscar, 30 * 60 * 1000);
+        }).catch(err => console.warn("Service worker no registrado:", err));
+    });
+}
+
+function mostrarAvisoVersion() {
+    if (document.getElementById("avisoVersion")) return;
+    const aviso = el("div", { id: "avisoVersion", class: "aviso-version", role: "status" },
+        el("span", { text: "Hay una versión nueva de la app." }),
+        el("button", { type: "button", class: "btn-primario", text: "Actualizar", onclick: () => location.reload() }),
+        el("button", { type: "button", class: "btn-secundario", text: "Luego", onclick: () => aviso.remove() })
+    );
+    document.body.appendChild(aviso);
 }
