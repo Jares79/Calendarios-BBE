@@ -222,61 +222,98 @@ function descargarBlob(blob, nombre) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-// Genera la imagen y la comparte con el menú del móvil (WhatsApp, correo...). Sin menú, la descarga.
-async function compartirImagen(tipo) {
-    try {
-        const anio = tipo === "anio" ? anioVista : fechaCalendario.getFullYear();
-        const mes = fechaCalendario.getMonth();
-        const lienzo = tipo === "anio" ? imagenAnio(anio) : imagenMes(anio, mes);
-        if (!lienzo) { mostrarToast("No se ha encontrado tu ficha de empleado.", true); return; }
-        const blob = await lienzoABlob(lienzo);
-        if (!blob) throw new Error("sin imagen");
-        const nombre = tipo === "anio" ? `Calendario ${anio}.png` : `Calendario ${NOMBRES_MESES[mes]} ${anio}.png`;
-        const archivo = new File([blob], nombre, { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-            try { await navigator.share({ files: [archivo], title: nombre.replace(".png", "") }); }
-            catch (e) { if (e && e.name !== "AbortError") throw e; }
-            return;
-        }
-        descargarBlob(blob, nombre);
-        mostrarToast("Imagen descargada. Ya puedes enviarla.");
-    } catch (e) {
-        console.warn("compartirImagen:", e);
-        mostrarToast("No se pudo crear la imagen.", true);
-    }
-}
-
-// Texto para WhatsApp: mes (un renglón por semana) o año (un renglón por mes)
-function textoCalendario(tipo, anio, mes) {
-    const d = datosCompartir();
-    if (!d) return "";
-    const lineas = [];
-    const codigo = (iso) => { const i = infoTurno(iso, d.empleado); return i.codigo + (i.marca ? `(${i.marca.codigo})` : ""); };
-    if (tipo === "anio") {
-        lineas.push(`Mi calendario ${anio} · ${d.empleado.nombre}`);
-        for (let m = 0; m < 12; m++) {
-            const n = new Date(anio, m + 1, 0).getDate();
-            const cs = [];
-            for (let dia = 1; dia <= n; dia++) cs.push(codigo(aISO(new Date(anio, m, dia))));
-            lineas.push(`${NOMBRES_MESES[m]}: ${cs.join(" ")}`);
-        }
-    } else {
-        lineas.push(`Mi calendario de ${NOMBRES_MESES[mes].toLowerCase()} ${anio} · ${d.empleado.nombre}`);
-        const n = new Date(anio, mes + 1, 0).getDate();
-        const nombres = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-        for (let dia = 1; dia <= n; dia++) {
-            const f = new Date(anio, mes, dia);
-            lineas.push(`${nombres[f.getDay()]} ${dia}: ${codigo(aISO(f))}`);
-        }
-    }
-    return lineas.join("\n");
-}
-
-function compartirWhatsApp(tipo) {
+// ---- Acciones sobre la imagen y el PDF ----
+function nombreArchivo(tipo, ext) {
     const anio = tipo === "anio" ? anioVista : fechaCalendario.getFullYear();
-    const texto = textoCalendario(tipo, anio, fechaCalendario.getMonth());
-    if (!texto) { mostrarToast("No se ha encontrado tu ficha de empleado.", true); return; }
-    window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank", "noopener");
+    return tipo === "anio" ? `Calendario ${anio}.${ext}` : `Calendario ${NOMBRES_MESES[fechaCalendario.getMonth()]} ${anio}.${ext}`;
+}
+
+function lienzoDe(tipo) {
+    return tipo === "anio" ? imagenAnio(anioVista) : imagenMes(fechaCalendario.getFullYear(), fechaCalendario.getMonth());
+}
+
+// Crea un PDF de una página A4 con la imagen JPEG dentro (sin librerías)
+function crearPdfConImagen(jpeg, anchoPx, altoPx) {
+    const A4w = 595, A4h = 842, m = 28;
+    const esc = Math.min((A4w - 2 * m) / anchoPx, (A4h - 2 * m) / altoPx);
+    const w = anchoPx * esc, h = altoPx * esc;
+    const x = (A4w - w) / 2, y = A4h - m - h;
+    const enc = new TextEncoder();
+    const partes = [];
+    const offsets = [];
+    let largo = 0;
+    const poner = (dato) => { const b = typeof dato === "string" ? enc.encode(dato) : dato; partes.push(b); largo += b.length; };
+    const objeto = (n, cuerpo) => { offsets[n] = largo; poner(`${n} 0 obj\n`); cuerpo(); poner("\nendobj\n"); };
+    poner("%PDF-1.4\n");
+    objeto(1, () => poner("<< /Type /Catalog /Pages 2 0 R >>"));
+    objeto(2, () => poner("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
+    objeto(3, () => poner(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4w} ${A4h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+    objeto(4, () => {
+        poner(`<< /Type /XObject /Subtype /Image /Width ${anchoPx} /Height ${altoPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+        poner(jpeg);
+        poner("\nendstream");
+    });
+    const contenido = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+    objeto(5, () => poner(`<< /Length ${contenido.length} >>\nstream\n${contenido}\nendstream`));
+    const xref = largo;
+    let tabla = "xref\n0 6\n0000000000 65535 f \n";
+    for (let i = 1; i <= 5; i++) tabla += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+    poner(tabla + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(partes, { type: "application/pdf" });
+}
+
+async function crearArchivo(tipo, formato) {
+    const lienzo = lienzoDe(tipo);
+    if (!lienzo) { mostrarToast("No se ha encontrado tu ficha de empleado.", true); return null; }
+    if (formato === "imagen") {
+        const blob = await lienzoABlob(lienzo);
+        return blob ? new File([blob], nombreArchivo(tipo, "png"), { type: "image/png" }) : null;
+    }
+    const jpg = await new Promise(res => lienzo.toBlob(b => res(b), "image/jpeg", 0.92));
+    if (!jpg) return null;
+    const bytes = new Uint8Array(await jpg.arrayBuffer());
+    return new File([crearPdfConImagen(bytes, lienzo.width, lienzo.height)], nombreArchivo(tipo, "pdf"), { type: "application/pdf" });
+}
+
+// formato: "imagen" | "pdf"; accion: "guardar" | "compartir" | "imprimir"
+async function accionCompartir(tipo, formato, accion) {
+    cerrarModal();
+    try {
+        if (accion === "imprimir" && formato === "pdf") { imprimirCalendario(tipo); return; }
+        const archivo = await crearArchivo(tipo, formato);
+        if (!archivo) throw new Error("sin archivo");
+        if (accion === "guardar") {
+            descargarBlob(archivo, archivo.name);
+            mostrarToast("Guardado en tus descargas.");
+        } else if (accion === "compartir") {
+            if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+                try { await navigator.share({ files: [archivo], title: archivo.name.replace(/\.\w+$/, "") }); }
+                catch (e) { if (e && e.name !== "AbortError") throw e; }
+            } else {
+                descargarBlob(archivo, archivo.name);
+                mostrarToast("Este dispositivo no puede compartir directamente: se ha guardado el archivo.");
+            }
+        } else {
+            imprimirImagen(archivo);
+        }
+    } catch (e) {
+        console.warn("accionCompartir:", e);
+        mostrarToast("No se pudo completar la acción.", true);
+    }
+}
+
+// Imprime la imagen (PNG) a página completa, usando un marco oculto
+function imprimirImagen(archivo) {
+    const url = URL.createObjectURL(archivo);
+    const marco = document.createElement("iframe");
+    marco.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    marco.srcdoc = `<!doctype html><html><head><style>@page{margin:10mm}html,body{margin:0}img{max-width:100%;max-height:270mm;display:block;margin:0 auto}</style></head><body><img src="${url}"></body></html>`;
+    marco.onload = () => {
+        const img = marco.contentDocument.querySelector("img");
+        const lanzar = () => { try { marco.contentWindow.focus(); marco.contentWindow.print(); } finally { setTimeout(() => { marco.remove(); URL.revokeObjectURL(url); }, 60000); } };
+        if (img.complete) lanzar(); else img.onload = lanzar;
+    };
+    document.body.appendChild(marco);
 }
 
 // Imprimir o guardar en PDF: el navegador solo saca lo marcado con data-imprimir (ver @media print)
@@ -311,16 +348,36 @@ function imprimirCalendario(tipo) {
     try { window.print(); } finally { if (!window.matchMedia("print").matches && !("onafterprint" in window)) limpiar(); }
 }
 
-// Fila de tres botones: Compartir imagen · WhatsApp · Imprimir / PDF
-function botonesCompartir(tipo) {
-    return el("div", { class: "acciones-compartir no-imprimir" },
-        el("button", { type: "button", class: "btn-secundario", "data-compartir": "imagen", text: "Compartir imagen", onclick: () => compartirImagen(tipo) }),
-        el("button", { type: "button", class: "btn-secundario", "data-compartir": "whatsapp", text: "WhatsApp", onclick: () => compartirWhatsApp(tipo) }),
-        el("button", { type: "button", class: "btn-secundario", "data-compartir": "imprimir", text: "Imprimir / PDF", onclick: () => imprimirCalendario(tipo) })
+const ICONO_COMPARTIR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+
+// Menú: dos bloques (Imagen y PDF), cada uno con Guardar · Compartir · Imprimir
+function abrirMenuCompartir(tipo) {
+    const grupo = (formato, titulo) => el("div", { class: "grupo-compartir" },
+        el("h4", { text: titulo }),
+        el("div", { class: "grupo-compartir-botones" },
+            ["guardar", "compartir", "imprimir"].map(a => el("button", {
+                type: "button", class: "btn-secundario", "data-accion": `${formato}-${a}`,
+                text: a === "guardar" ? "Guardar" : a === "compartir" ? "Compartir" : "Imprimir",
+                onclick: () => accionCompartir(tipo, formato, a)
+            }))));
+    const fondo = abrirModal(
+        el("h3", { text: tipo === "anio" ? "Mi año" : "Este mes" }),
+        grupo("imagen", "Imagen"),
+        grupo("pdf", "PDF"),
+        el("button", { type: "button", class: "btn-secundario", text: "Cerrar", onclick: cerrarModal })
     );
+    fondo.classList.add("modal-centrado");
+    fondo.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarModal(); });
+}
+
+// Botón pequeño (solo icono) que abre el menú
+function botonCompartir(tipo) {
+    const b = el("button", { type: "button", class: "btn-icono btn-compartir no-imprimir", "data-compartir": "menu", "aria-label": "Guardar, compartir o imprimir", title: "Guardar, compartir o imprimir", onclick: () => abrirMenuCompartir(tipo) });
+    b.innerHTML = ICONO_COMPARTIR;
+    return b;
 }
 
 function iniciarCompartir() {
     const hueco = document.getElementById("accionesMes");
-    if (hueco && !hueco.firstChild) hueco.appendChild(botonesCompartir("mes"));
+    if (hueco && !hueco.firstChild) hueco.appendChild(botonCompartir("mes"));
 }
