@@ -13,3 +13,6 @@ Qué hace:
      - Imagen: PNG con tu nombre, mes/año, celdas partidas como en pantalla y leyenda corta.
      - PDF: archivo PDF (una hoja A4) para guardar o compartir; "Imprimir" del PDF usa la impresión del navegador.
      - Compartir abre el menú del móvil (WhatsApp, correo...). Si el dispositivo no puede, guarda el archivo.
+
+Ajustes finales: el mes queda centrado (hay un hueco a la izquierda igual al botón de compartir);
+la imagen del año es 4 columnas x 3 filas y el PDF del año es una hoja A4 vertical, 3 columnas x 4 filas.

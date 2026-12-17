@@ -1826,6 +1826,8 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 /* ===== Fase 29: compartir, imprimir y aviso de versión nueva ===== */
 .acciones-mes:empty { display: none; }
 .acciones-mes { display: inline-flex; }
+/* Hueco igual al del botón de compartir, a la izquierda, para que el mes siga centrado */
+.barraMes::before { content: ""; width: 44px; flex: 0 0 auto; }
 .cab-acciones { display: flex; align-items: center; gap: 8px; }
 .grupo-compartir { margin: 12px 0; }
 .grupo-compartir h4 { margin: 0 0 6px; font-size: 1rem; }
@@ -1833,8 +1835,9 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .grupo-compartir-botones .btn-secundario { flex: 1 1 0; min-width: 0; padding: 10px 4px; font-size: 0.9rem; }
 @media (max-width: 480px) {
     .barraMes { gap: 3px; }
-    .barraMes h3 { min-width: 0; flex: 0 1 auto; font-size: clamp(1.05rem, 5vw, 1.4rem); padding: 4px 2px; }
-    .barraMes .btn-icono { width: 34px; height: 34px; flex: 0 0 auto; }
+    .barraMes h3 { min-width: 0; flex: 0 1 auto; font-size: clamp(1rem, 4.6vw, 1.3rem); padding: 4px 0; }
+    .barraMes .btn-icono { width: 32px; height: 32px; flex: 0 0 auto; }
+    .barraMes::before { width: 32px; }
 }
 .solo-impresion { display: none; }
 

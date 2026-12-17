@@ -173,16 +173,18 @@ function imagenMes(anio, mes) {
     return recorte;
 }
 
-function imagenAnio(anio) {
+// Imagen del año: 4 columnas x 3 filas (para ver en pantalla / enviar)
+function imagenAnio(anio, paraPdf) {
+    if (paraPdf) return imagenAnioA4(anio);
     const d = datosCompartir();
     if (!d) return null;
     const columnas = 4, margen = 50, hueco = 36;
     const anchoMes = 330;
-    const ancho = margen * 2 + columnas * anchoMes + (columnas - 1) * hueco;
     const celda = anchoMes / 7;
     const altoMes = celda * 0.5 + 6 * celda;
     const altoTitulo = 46;
     const alto = 190 + 3 * (altoTitulo + altoMes + 30) + 150;
+    const ancho = margen * 2 + columnas * anchoMes + (columnas - 1) * hueco;
     const { lienzo, ctx } = lienzoBase(ancho, alto);
     ctx.fillStyle = "#10243a";
     ctx.textBaseline = "alphabetic";
@@ -203,8 +205,45 @@ function imagenAnio(anio) {
         ctx.fillText(NOMBRES_MESES[mes], x, y + 30);
         dibujarMesEnLienzo(ctx, x, y + altoTitulo, anchoMes, anio, mes, d.empleado, leyenda, true);
     }
-    const yLey = 190 + 3 * (altoTitulo + altoMes + 30) + 10;
-    dibujarLeyenda(ctx, margen, yLey, ancho - margen * 2, leyenda, 30);
+    dibujarLeyenda(ctx, margen, 190 + 3 * (altoTitulo + altoMes + 30) + 10, ancho - margen * 2, leyenda, 30);
+    return lienzo;
+}
+
+// Para el PDF: hoja A4 vertical, 3 columnas x 4 filas, ocupando toda la página
+function imagenAnioA4(anio) {
+    const d = datosCompartir();
+    if (!d) return null;
+    // Hoja A4 vertical (150 ppp): 3 columnas x 4 filas de meses, ocupando toda la página
+    const ancho = 1240, alto = 1754, margen = 60;
+    const arriba = 160, abajo = 150, altoTitulo = 44, sepFilas = 22;
+    const celdaAncho = ((ancho - margen * 2) - 2 * 40) / 3 / 7;
+    const celdaAlto = ((alto - arriba - abajo) - 4 * (altoTitulo + sepFilas)) / 4 / 6.5;
+    const celda = Math.min(celdaAncho, celdaAlto);
+    const anchoMes = celda * 7;
+    const hueco = ((ancho - margen * 2) - 3 * anchoMes) / 2;
+    const altoMes = celda * 6.5;
+    const pasoFila = (alto - arriba - abajo) / 4;
+    const { lienzo, ctx } = lienzoBase(ancho, alto);
+    ctx.fillStyle = "#10243a";
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.font = "700 60px sans-serif";
+    ctx.fillText(`Año ${anio}`, margen, 85);
+    ctx.fillStyle = "#536579";
+    ctx.font = "500 32px sans-serif";
+    ctx.fillText(d.empleado.nombre + (d.puesto ? " · " + d.puesto : ""), margen, 130);
+    const leyenda = { turnos: new Set(), marcas: new Set() };
+    for (let mes = 0; mes < 12; mes++) {
+        const x = margen + (mes % 3) * (anchoMes + hueco);
+        const y = arriba + Math.floor(mes / 3) * pasoFila;
+        ctx.fillStyle = "#10243a";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = "700 28px sans-serif";
+        ctx.fillText(NOMBRES_MESES[mes], x, y + 32);
+        dibujarMesEnLienzo(ctx, x, y + altoTitulo, anchoMes, anio, mes, d.empleado, leyenda, true);
+    }
+    dibujarLeyenda(ctx, margen, alto - abajo + 30, ancho - margen * 2, leyenda, 32);
     return lienzo;
 }
 
@@ -228,13 +267,13 @@ function nombreArchivo(tipo, ext) {
     return tipo === "anio" ? `Calendario ${anio}.${ext}` : `Calendario ${NOMBRES_MESES[fechaCalendario.getMonth()]} ${anio}.${ext}`;
 }
 
-function lienzoDe(tipo) {
-    return tipo === "anio" ? imagenAnio(anioVista) : imagenMes(fechaCalendario.getFullYear(), fechaCalendario.getMonth());
+function lienzoDe(tipo, formato) {
+    return tipo === "anio" ? imagenAnio(anioVista, formato === "pdf") : imagenMes(fechaCalendario.getFullYear(), fechaCalendario.getMonth());
 }
 
 // Crea un PDF de una página A4 con la imagen JPEG dentro (sin librerías)
 function crearPdfConImagen(jpeg, anchoPx, altoPx) {
-    const A4w = 595, A4h = 842, m = 28;
+    const A4w = 595, A4h = 842, m = 8;
     const esc = Math.min((A4w - 2 * m) / anchoPx, (A4h - 2 * m) / altoPx);
     const w = anchoPx * esc, h = altoPx * esc;
     const x = (A4w - w) / 2, y = A4h - m - h;
@@ -263,7 +302,7 @@ function crearPdfConImagen(jpeg, anchoPx, altoPx) {
 }
 
 async function crearArchivo(tipo, formato) {
-    const lienzo = lienzoDe(tipo);
+    const lienzo = lienzoDe(tipo, formato);
     if (!lienzo) { mostrarToast("No se ha encontrado tu ficha de empleado.", true); return null; }
     if (formato === "imagen") {
         const blob = await lienzoABlob(lienzo);
