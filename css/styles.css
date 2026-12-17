@@ -1834,10 +1834,10 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .grupo-compartir-botones { display: flex; gap: 8px; }
 .grupo-compartir-botones .btn-secundario { flex: 1 1 0; min-width: 0; padding: 10px 4px; font-size: 0.9rem; }
 @media (max-width: 480px) {
-    .barraMes { gap: 3px; }
-    .barraMes h3 { min-width: 0; flex: 0 1 auto; font-size: clamp(1rem, 4.6vw, 1.3rem); padding: 4px 0; }
-    .barraMes .btn-icono { width: 32px; height: 32px; flex: 0 0 auto; }
-    .barraMes::before { width: 32px; }
+    .barraMes { gap: 2px; }
+    .barraMes h3 { min-width: 0; flex: 0 1 auto; font-size: clamp(1rem, 4.9vw, 1.45rem); padding: 4px 0; }
+    .barraMes .btn-icono { width: 30px; height: 30px; flex: 0 0 auto; }
+    .barraMes::before { width: 30px; }
 }
 .solo-impresion { display: none; }
 
