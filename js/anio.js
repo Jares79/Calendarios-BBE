@@ -95,6 +95,8 @@ async function pintarMiAnio(anio) {
             ),
             el("button", { type: "button", class: "btn-secundario", text: "Volver", onclick: cerrarVistaResultado })
         ),
+        el("div", { id: "cabImpresionAnio", class: "solo-impresion" }),
+        typeof botonesCompartir === "function" ? botonesCompartir("anio") : null,
         el("div", { class: "anio-nav" },
             flecha("‹", "Año anterior", anio - 1, anio <= ANIO_MIN),
             el("strong", { class: "anio-nav-texto", text: String(anio) }),

@@ -1,0 +1,15 @@
+PARCHE FASE 29 · Aviso de versión nueva + Compartir (imagen / WhatsApp) + Imprimir / PDF
+No lleva SQL. Sube los archivos a GitHub (develop primero, luego main) respetando carpetas.
+
+Archivos:
+  sw.js (bbe-v40) · index.html · css/styles.css · js/app.js · js/anio.js · js/compartir.js (nuevo) · pruebas/t29.py
+
+OJO: index.html es el tuyo con la etiqueta google-site-verification (se ha conservado).
+
+Qué hace:
+  1) Aviso "Hay una versión nueva de la app" con botones Actualizar / Luego (no recarga sola).
+  2) En Mi calendario (bajo el mes) y en Mi año: Compartir imagen · WhatsApp · Imprimir / PDF.
+     - Imagen: PNG con tu nombre, mes/año, celdas partidas como en pantalla y leyenda corta.
+       En el móvil abre el menú de compartir (WhatsApp, etc.); en el ordenador la descarga.
+     - WhatsApp: abre WhatsApp con el calendario escrito en texto.
+     - Imprimir / PDF: en el cuadro de impresión elige "Guardar como PDF". El año sale mejor en vertical.
