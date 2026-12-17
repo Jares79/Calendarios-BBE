@@ -7,7 +7,7 @@
 // si no hay red, lo último guardado. Para forzar que todos descarguen de nuevo los
 // archivos, cambia el número de VERSION.
 
-const VERSION = "bbe-v37";
+const VERSION = "bbe-v39";
 
 const ARCHIVOS = [
     "./",
@@ -27,6 +27,7 @@ const ARCHIVOS = [
     "js/anio.js",
     "js/tema.js",
     "js/cambios.js",
+    "js/novedades.js",
     "js/horas.js",
     "js/admin.js",
     "js/admin-fechas.js",
@@ -93,10 +94,12 @@ self.addEventListener("push", (evento) => {
 self.addEventListener("notificationclick", (evento) => {
     evento.notification.close();
     const url = (evento.notification.data && evento.notification.data.url) || "./";
+    let ir = "cambios";
+    try { ir = new URL(url, self.location.href).searchParams.get("ir") || "cambios"; } catch (e) { /* nada */ }
     evento.waitUntil(
         self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
             for (const v of ventanas) {
-                if ("focus" in v) { v.postMessage({ ir: "cambios" }); return v.focus(); }
+                if ("focus" in v) { v.postMessage({ ir: ir }); return v.focus(); }
             }
             return self.clients.openWindow(url);
         })

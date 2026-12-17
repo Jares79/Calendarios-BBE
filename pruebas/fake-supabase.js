@@ -34,7 +34,7 @@
   window.__db = db; window.__writes = [];
   const ops = { eq:(a,b)=>a===b, gte:(a,b)=>a>=b, lte:(a,b)=>a<=b, in:(a,b)=>b.includes(a) };
   function qb(table) {
-    let op='select', filters=[], orders=[], rng=null, payload=null, opts={}, sel=false, uno=false;
+    let desc=false, lim=null, op='select', filters=[], orders=[], rng=null, payload=null, opts={}, sel=false, uno=false;
     const run = () => {
       let rows = db[table];
       if (!rows) return { data:null, error:{ message:'relation does not exist' } };
@@ -49,12 +49,14 @@
       if (op==='update') { const t = rows.filter(match); t.forEach(r=>Object.assign(r,payload)); return { data:t, error:null }; }
       let out = rows.filter(match).slice();
       orders.forEach(k => out.sort((a,b)=> String(a[k]).localeCompare(String(b[k]))));
+      if (desc) out.reverse();
+      if (lim!==null) out = out.slice(0, lim);
       if (rng) out = out.slice(rng[0], rng[1]+1);
       if (uno) return { data: out.length ? JSON.parse(JSON.stringify(out[0])) : null, error:null };
       return { data: JSON.parse(JSON.stringify(out)), error:null };
     };
     const self = {
-      select(){ sel=true; return self; }, maybeSingle(){ uno=true; return self; }, order(k){ orders.push(k); return self; }, range(a,b){ rng=[a,b]; return self; },
+      select(){ sel=true; return self; }, maybeSingle(){ uno=true; return self; }, order(k,o){ orders.push(k); if (o && o.ascending===false) desc=true; return self; }, limit(n){ lim=n; return self; }, range(a,b){ rng=[a,b]; return self; },
       eq(k,v){ filters.push([k,'eq',v]); return self; }, gte(k,v){ filters.push([k,'gte',v]); return self; },
       lte(k,v){ filters.push([k,'lte',v]); return self; }, in(k,v){ filters.push([k,'in',v]); return self; },
       upsert(p,o){ op='upsert'; payload=p; opts=o||{}; return self; }, delete(){ op='delete'; return self; },
@@ -83,6 +85,17 @@
       const emp = id => db.empleados.find(e => e.id === id);
       const sol = id => db.cambios_solicitudes.find(s => s.id === id);
       const ok = (x) => ({ data: Object.assign({ ok:true }, x||{}), error:null });
+      if (name==='admin_publicar_novedad' || name==='admin_editar_novedad' || name==='admin_borrar_novedad') {
+        if (U.rol!=='administrador') return { data:{ ok:false, motivo:'no_autorizado' }, error:null };
+        if (!db.novedades) return { data:null, error:{ message:'function does not exist' } };
+        if (name==='admin_borrar_novedad') { db.novedades = db.novedades.filter(n => n.id!==a.p_id); return { data:{ ok:true }, error:null }; }
+        if (!(a.p_titulo||'').trim() || !(a.p_texto||'').trim()) return { data:{ ok:false, motivo:'datos_invalidos' }, error:null };
+        if (name==='admin_editar_novedad') { const n = db.novedades.find(x=>x.id===a.p_id); Object.assign(n, { titulo:a.p_titulo.trim(), texto:a.p_texto.trim() }); return { data:{ ok:true }, error:null }; }
+        db.novedades.push({ id:'nv'+(db.novedades.length+1), titulo:a.p_titulo.trim(), texto:a.p_texto.trim(), creada_en:new Date(Date.now()+db.novedades.length*1000).toISOString() });
+        window.__avisoPush = 'novedad';
+        return { data:{ ok:true }, error:null };
+      }
+      if (name==='marcar_novedades_vistas') { if (!db.novedades_lectura) return { data:null, error:{ message:'function does not exist' } }; db.novedades_lectura = [{ user_id:'u1', visto_hasta:new Date(Date.now()+60000).toISOString() }]; return { data:{ ok:true }, error:null }; }
       const no = (m) => ({ data:{ ok:false, motivo:m }, error:null });
       if (name==='mi_perfil') return { data:{ iniciales:U.iniciales, nombre:'Usuario', rol:U.rol, empleadoId:U.empleadoId, empleadoNombre:'X', debeCambiarPin:false, colores:{} }, error:null };
       window.__writes.push(['rpc', name]);
