@@ -1806,3 +1806,19 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 .importar-entrada { margin: 8px 0 12px; }
 .importar-zona .admin-aviso ul { margin: 6px 0 6px 18px; padding: 0; }
 .importar-acciones { margin: 12px 0 24px; }
+
+/* Tablón de novedades (fase 28) */
+.punto-rojo { display: inline-block; width: 10px; height: 10px; margin-left: 6px; border-radius: 50%; background: var(--peligro); vertical-align: middle; flex: none; }
+.lista-novedades { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.tarjeta-novedad { padding: 12px 14px; background: var(--superficie-2); color: var(--tinta); border: 1px solid var(--linea); border-radius: 12px; }
+.tarjeta-novedad.nueva { border-color: var(--acento); }
+.tarjeta-novedad-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tarjeta-novedad-cabecera h3 { margin: 0; font-size: 1.05rem; }
+.etiqueta-nueva { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 9px; background: var(--peligro); color: #fff; }
+.tarjeta-novedad-fecha { margin: 2px 0 8px; font-size: 0.8rem; color: var(--tinta-suave); }
+.tarjeta-novedad-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tarjeta-novedad-acciones, .formulario-novedad-acciones { display: flex; gap: 8px; margin-top: 10px; }
+.formulario-novedad { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--linea); border-radius: 12px; }
+.formulario-novedad h3 { margin: 0; font-size: 1rem; }
+.formulario-novedad input, .formulario-novedad textarea { width: 100%; font: inherit; padding: 10px; }
+.btn-peligro-texto { color: var(--peligro); }

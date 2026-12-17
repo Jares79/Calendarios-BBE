@@ -35,6 +35,7 @@ function pintarCabeceraUsuario(flecha) {
     ];
     if (esPerfilFamiliar()) partes.push(el("span", { class: "etiqueta-familiar", text: "Familiar" }));
     if (typeof cambiosSinVer === "number" && cambiosSinVer > 0) partes.push(el("span", { class: "globo", text: String(cambiosSinVer) }));
+    if (typeof novedadesSinVer === "number" && novedadesSinVer > 0) partes.push(el("span", { class: "punto-rojo", "aria-label": "Hay novedades sin leer" }));
     // La cuenta de familia no tiene menú desplegable: nunca lleva la flechita
     if (flecha && !esPerfilFamiliar()) partes.push(el("span", { class: "flecha", text: flecha }));
     cabecera.replaceChildren(...partes);

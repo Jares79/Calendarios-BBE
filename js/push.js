@@ -69,16 +69,19 @@ function textoErrorPush(e) {
 function alAbrirDesdeAviso() {
     try {
         const url = new URL(location.href);
-        if (url.searchParams.get("ir") === "cambios") {
+        const ir = url.searchParams.get("ir");
+        if (ir === "cambios" || ir === "novedades") {
             url.searchParams.delete("ir");
             history.replaceState(null, "", url.pathname + url.search + url.hash);
-            if (typeof verCambios === "function") verCambios();
+            if (ir === "novedades" && typeof verNovedades === "function") verNovedades();
+            else if (typeof verCambios === "function") verCambios();
         }
     } catch (e) { /* nada */ }
 }
 if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (e) => {
         if (e.data && e.data.ir === "cambios" && typeof verCambios === "function") verCambios();
+        if (e.data && e.data.ir === "novedades" && typeof verNovedades === "function") verNovedades();
     });
 }
 

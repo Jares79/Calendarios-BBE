@@ -1,5 +1,5 @@
 // Función de Supabase "enviar-push": manda los avisos al móvil de cada persona.
-// La llama la base de datos (con un secreto) cuando hay una solicitud o un mensaje nuevo,
+// La llama la base de datos (con un secreto) cuando hay una solicitud, un mensaje o una novedad nueva,
 // y la propia app con el botón "Enviar aviso de prueba" (con la sesión del usuario).
 // Se despliega SIN verificación JWT (los avisos de la base de datos no llevan sesión): ver PUSH-CONFIGURAR.md.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -93,6 +93,18 @@ async function manejar(req: Request): Promise<Response> {
     // Avisos de la base de datos: solo con el secreto
     if (!SECRETO || req.headers.get("x-secret") !== SECRETO) return new Response("no autorizado", { status: 401 });
     if (!cuerpo.id) return new Response("falta id", { status: 400 });
+
+    // Novedad publicada por el administrador: llega a todos los dispositivos con avisos activados
+    if (cuerpo.tipo === "novedad") {
+        const { data: nv } = await admin.from("novedades").select("id, titulo, texto").eq("id", cuerpo.id).maybeSingle();
+        if (!nv) return Response.json({ ok: true, enviados: 0 });
+        const { data: subs } = await admin.from("push_suscripciones").select("id, endpoint, p256dh, auth");
+        const resumen = String(nv.texto).replace(/\s+/g, " ").slice(0, 120);
+        const enviados = await mandar(subs ?? [], {
+            titulo: "Novedad: " + nv.titulo, cuerpo: resumen, tag: "novedad-" + nv.id, url: "./?ir=novedades",
+        });
+        return Response.json({ ok: true, enviados });
+    }
 
     const url = "./?ir=cambios";
 

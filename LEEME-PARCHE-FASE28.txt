@@ -1,0 +1,25 @@
+FASE 28 · Tablón de novedades  (sw.js: bbe-v39)
+
+QUÉ HACE
+- Nueva opción «Novedades» en el menú (con una campana). Todos los usuarios leen las notas, la más nueva arriba.
+- El administrador, dentro de esa misma pantalla, escribe una nota (título hasta 80 letras y texto hasta 2000), la edita o la borra.
+- Punto rojo: aparece en el menú y junto al nombre de quien no ha abierto las novedades desde la última nota. Se quita al abrirlas.
+  La app lo comprueba al entrar, al volver a ella y cada 5 minutos.
+- Aviso al móvil: al publicar, recibe una notificación todo el que tenga los avisos del móvil activados (los mismos de «cambios»).
+  Al tocarla se abre la app en Novedades. No hay casilla nueva en Ajustes.
+- Las cuentas de familia no usan el tablón.
+
+ORDEN (importante)
+1. Supabase → SQL Editor → pegar supabase/fase28-novedades.sql → Run (se puede repetir).
+2. Para que lleguen las notificaciones hay que actualizar la función de avisos (sin esto, el tablón y el punto rojo funcionan igual,
+   pero no llega la notificación):
+     Supabase → Edge Functions → rapid-service → pestaña/editor de código → sustituir TODO el código por el de
+     supabase/functions/enviar-push/index.ts de este zip → Deploy.
+   Los secretos y los ajustes de la función no cambian. Mantén desactivada la verificación JWT, como estaba.
+3. Subir a develop los ficheros del zip (index.html, sw.js, css/styles.css, js/app.js, js/CalendarioMensual.js, js/push.js, js/novedades.js).
+   ATENCIÓN: index.html y js/push.js son los tuyos con tus datos (etiqueta de Google y clave de avisos); este zip los trae con esos datos
+   conservados porque parten de tu último zip.
+4. Probar: entra como ADMIN → Novedades → publica una nota. Con otra cuenta debe salir un punto rojo en el menú y junto al nombre.
+
+DESHACER
+supabase/fase28-deshacer.sql (borra el tablón y sus notas). La función de avisos se puede dejar como está.

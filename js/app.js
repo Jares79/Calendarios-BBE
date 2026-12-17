@@ -201,6 +201,7 @@ async function iniciarApp() {
     prepararPanelAdmin();    // solo administradores
     prepararPanelHoras();    // sección Horas del menú
     iniciarCambios();        // solicitudes de cambio entre compañeros (globo de avisos)
+    if (typeof iniciarNovedades === "function") iniciarNovedades();   // tablón de novedades (punto rojo)
     iniciarSincronizacion(); // los cambios de los demás llegan solos (Realtime) y al volver a la app
 
     verMiCalendario();
