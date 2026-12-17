@@ -1,0 +1,9 @@
+CORRECCIÓN DE LA FASE 25 (importar cuadrante) · 2ª
+===================================================
+Causa del error «UPDATE requires a WHERE clause»: Supabase no admite un UPDATE sin WHERE cuando se llama desde la app.
+Solo hay que ejecutar de nuevo el SQL (la app no cambia respecto a la corrección anterior):
+
+1. Supabase > SQL Editor: pega y ejecuta  supabase/fase25-marcas-importar.sql  (se puede repetir sin problema).
+2. Vuelve a probar Administración > Importar cuadrante con el mismo CSV.
+
+(Si todavía no habías subido js/importar.js de la corrección anterior, súbelo también: va en este zip.)

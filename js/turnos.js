@@ -25,7 +25,8 @@ const TURNOS = {
 };
 
 // Marcas (mitad de arriba de la celda) de quienes el administrador activa para ello:
-// D = disponible y CTD, CT1... CTY (semanas de correturno). Se ponen por semana o por día.
+// D = disponible, CTD, CT1... CTY (semanas de correturno) y Xct, Yct, Xcp, Ycp, Xjt, Yjt (semanas X / Y del turno múltiple).
+// Se ponen por semana o por día.
 // No son turnos del día: van por semana (de lunes a domingo) y no cambian el turno de abajo.
 const MARCAS = {
     D:   { texto: "Disponible",     clase: "marca-d" },
@@ -34,8 +35,17 @@ const MARCAS = {
     CT2: { texto: "Correturno CT2", clase: "marca-ct2" },
     CT3: { texto: "Correturno CT3", clase: "marca-ct3" },
     CT4: { texto: "Correturno CT4", clase: "marca-ct4" },
-    CTY: { texto: "Correturno CTY", clase: "marca-cty" }
+    CTY: { texto: "Correturno CTY", clase: "marca-cty" },
+    // Semanas de jornada partida de un puesto (turno múltiple): X = primera semana de la pareja, Y = la segunda
+    Xct: { texto: "Semana X de Control",         clase: "marca-xct" },
+    Yct: { texto: "Semana Y de Control",         clase: "marca-yct" },
+    Xcp: { texto: "Semana X de Campo",           clase: "marca-xcp" },
+    Ycp: { texto: "Semana Y de Campo",           clase: "marca-ycp" },
+    Xjt: { texto: "Semana X de Jefes de Turno",  clase: "marca-xjt" },
+    Yjt: { texto: "Semana Y de Jefes de Turno",  clase: "marca-yjt" }
 };
+// Las que carga el CSV de la plantilla (Control, Campo y, por si hace falta, Jefes de Turno)
+const MARCAS_XY = ["Xct", "Yct", "Xcp", "Ycp", "Xjt", "Yjt"];
 
 // ¿Hay alguien con marcas activadas?
 function hayMarcasEnUso() {
@@ -195,10 +205,12 @@ function inicial(info) {
 
 // Contenido de una celda partida en dos mitades (arriba la marca de la semana, abajo el turno).
 // Devuelve HTML con textos ya escapados; las clases salen de constantes.
-function htmlMitades(info, extraArriba) {
+// puesto: etiqueta corta (CT, CP...) de quien trabaja en varios puestos; ocupa la mitad de arriba los días sin marca
+function htmlMitades(info, extraArriba, puesto) {
     const claseArriba = info.marca ? info.marca.clase : "sin-marca";
     const codigoMarca = info.marca ? esc(info.marca.codigo) : "";
-    return `<span class="mitad-arriba ${claseArriba}">${extraArriba || ""}<span class="marca-codigo">${codigoMarca}</span></span>` +
+    const textoPuesto = !info.marca && puesto ? `<span class="marca-codigo puesto-codigo">${esc(puesto)}</span>` : "";
+    return `<span class="mitad-arriba ${claseArriba}">${extraArriba || ""}${textoPuesto || `<span class="marca-codigo">${codigoMarca}</span>`}</span>` +
            `<span class="mitad-abajo"><span class="turno-dia">${esc(inicial(info))}</span></span>`;
 }
 
@@ -269,7 +281,37 @@ const TURNOS_QUE_CUBREN = ["M", "T", "N"];
 
 function esCubridor(empleado) {
     const c = empleado ? buscarColectivo(empleado.colectivo) : null;
-    return !!c && (c.tipo === "correturnos" || (c.tipo === "otro" && !!empleado.turnosLibres));
+    return !!c && (c.tipo === "correturnos" || c.tipo === "multiple" || (c.tipo === "otro" && !!empleado.turnosLibres));
+}
+
+// ======================================================================
+// TURNO MÚLTIPLE (fase 24)
+// Titulares de varios colectivos de turnos a la vez (ahora Control y Campo). Cada M, T o N dice en qué puesto
+// trabaja ese día (el mismo dato que «cubre») y se ve con la etiqueta corta del colectivo (CT, CP...).
+// ======================================================================
+function esTurnoMultiple(empleado) {
+    const c = empleado ? buscarColectivo(empleado.colectivo) : null;
+    return !!c && c.tipo === "multiple";
+}
+
+// Etiqueta corta de un colectivo de turnos: la que le puso el administrador o, si no, sus dos primeras letras
+function abreviaturaDe(codigoColectivo) {
+    const c = buscarColectivo(codigoColectivo);
+    if (!c) return "";
+    return c.abreviatura || c.nombre.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, "").slice(0, 2).toUpperCase();
+}
+
+// Colectivos entre los que puede elegir quien pone un M, T o N: los que sirve su turno múltiple o, si no lo es, todos los de turnos
+function opcionesCubreDe(empleado) {
+    const turnos = colectivos.filter(k => k.tipo === "turnos");
+    const propio = empleado ? buscarColectivo(empleado.colectivo) : null;
+    return propio && propio.tipo === "multiple" ? turnos.filter(k => propio.sirve.includes(k.codigo)) : turnos;
+}
+
+// Titulares de turno múltiple de un colectivo de turnos (los de los colectivos «multiple» que lo sirven)
+function titularesMultiplesDe(colectivoCodigo) {
+    return colectivos.filter(k => k.tipo === "multiple" && k.sirve.includes(colectivoCodigo))
+        .flatMap(k => empleadosActivos(k));
 }
 
 // ¿Tiene que elegir a quién cubre al poner M, T o N? (solo si la columna existe ya en Supabase)
@@ -278,10 +320,15 @@ function requiereColectivoQueCubre(empleado) {
 }
 
 // Colectivo que queda anotado cuando un cubridor recibe un M, T o N de alguien de un colectivo de turnos
-function colectivoQueCubre(receptor, otro, codigo) {
+function colectivoQueCubre(receptor, otro, codigo, fechaISO) {
     if (!TURNOS_QUE_CUBREN.includes(codigo) || !receptor || !otro || !esCubridor(receptor)) return null;
     const c = buscarColectivo(otro.colectivo);
-    return c && c.tipo === "turnos" ? c.codigo : null;
+    if (c && c.tipo === "turnos") return c.codigo;
+    // Turno múltiple que recibe el turno de otro del turno múltiple: se queda con el puesto de ese turno
+    if (c && c.tipo === "multiple" && esTurnoMultiple(receptor) && fechaISO) {
+        return excepcionesCubre.get(claveExcepcion(otro.id, fechaISO)) || null;
+    }
+    return null;
 }
 
 // Pone un turno manual en la memoria (con el colectivo que cubre, si lo hay)
@@ -294,7 +341,7 @@ function ponerExcepcionEnMemoria(empleadoId, fechaISO, codigo, cubre) {
 // Cubridores (de todos los colectivos) que ese día cubren a un colectivo de turnos: [{ emp, info }]
 function cubridoresDe(colectivoCodigo, fechaISO, excluirId) {
     const lista = [];
-    colectivos.filter(k => k.tipo === "correturnos" || k.tipo === "otro").forEach(k => {
+    colectivos.filter(k => k.tipo === "correturnos" || k.tipo === "otro" || k.tipo === "multiple").forEach(k => {
         empleadosActivos(k).forEach(e => {
             if (e.id === excluirId || !esCubridor(e)) return;
             if (excepcionesCubre.get(claveExcepcion(e.id, fechaISO)) !== colectivoCodigo) return;

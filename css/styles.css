@@ -59,6 +59,12 @@
     --ct3-bg: var(--ct1-bg); --ct3-fg: var(--ct1-fg);
     --ct4-bg: var(--ct1-bg); --ct4-fg: var(--ct1-fg);
     --cty-bg: #5c6b73; --cty-fg: #ffffff;
+    --xct-bg: #2f6fb5; --xct-fg: #ffffff;
+    --yct-bg: #1b4a80; --yct-fg: #ffffff;
+    --xcp-bg: #3d9a58; --xcp-fg: #ffffff;
+    --ycp-bg: #26703d; --ycp-fg: #ffffff;
+    --xjt-bg: #d9822b; --xjt-fg: #2a1600;
+    --yjt-bg: #a85a14; --yjt-fg: #ffffff;
 }
 
 /* Tema elegido a mano en Ajustes (data-tema en <html>); sin elección, manda el sistema */
@@ -102,6 +108,12 @@
         --ctd-bg: #8d6cc0;
         --ct1-bg: #2b97ab;
         --cty-bg: #7a8b95;
+        --xct-bg: #4a8bd0;
+        --yct-bg: #2c63a3;
+        --xcp-bg: #52b36e;
+        --ycp-bg: #388a50;
+        --xjt-bg: #e89a45;
+        --yjt-bg: #c4701f;
     }
 }
 
@@ -141,6 +153,12 @@
     --ctd-bg: #8d6cc0;
     --ct1-bg: #2b97ab;
     --cty-bg: #7a8b95;
+    --xct-bg: #4a8bd0;
+    --yct-bg: #2c63a3;
+    --xcp-bg: #52b36e;
+    --ycp-bg: #388a50;
+    --xjt-bg: #e89a45;
+    --yjt-bg: #c4701f;
 }
 
 /* Cada clase de turno solo define sus dos colores; los componentes los usan */
@@ -164,6 +182,12 @@
 .marca-ct3 { --bg: var(--ct3-bg); --fg: var(--ct3-fg); }
 .marca-ct4 { --bg: var(--ct4-bg); --fg: var(--ct4-fg); }
 .marca-cty { --bg: var(--cty-bg); --fg: var(--cty-fg); }
+.marca-xct { --bg: var(--xct-bg); --fg: var(--xct-fg); }
+.marca-yct { --bg: var(--yct-bg); --fg: var(--yct-fg); }
+.marca-xcp { --bg: var(--xcp-bg); --fg: var(--xcp-fg); }
+.marca-ycp { --bg: var(--ycp-bg); --fg: var(--ycp-fg); }
+.marca-xjt { --bg: var(--xjt-bg); --fg: var(--xjt-fg); }
+.marca-yjt { --bg: var(--yjt-bg); --fg: var(--yjt-fg); }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -1606,8 +1630,9 @@ button.hoy-bloque {
 .campo-ayuda { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--tinta-suave); }
 .admin-subdesplegable { margin: 8px 0 0; background: var(--superficie-2); }
 .admin-subdesplegable > summary { font-size: 1rem; }
-.admin-form-subgrupo { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
-.admin-form-subgrupo input { flex: 1 1 180px; min-width: 0; }
+.admin-form-subgrupo, .admin-form-multiple { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+.admin-form-subgrupo input[type=text], .admin-form-multiple input[type=text] { flex: 1 1 180px; min-width: 0; }
+.admin-form-multiple > .admin-nota, .admin-form-multiple > .admin-fila-sirve { flex: 1 1 100%; margin: 0; }
 .admin-fila-solapes { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 10px; }
 
 /* ---- Ventana de confirmación para cerrar sesión ---- */
@@ -1768,3 +1793,16 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
     cursor: pointer;
 }
 .hoy-aviso-anual[hidden] { display: none; }
+
+/* Turno múltiple: etiqueta de puesto (CT, CP...) en la celda */
+.cubre-tag.cubre-tag-texto { font-size: 0.58rem; font-weight: 800; letter-spacing: 0.02em; left: 5px; bottom: 4px; padding: 1px 3px; border-radius: 4px; background: rgba(255, 255, 255, 0.85); color: #1f2a44; filter: none; }
+.admin-fila-sirve { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0 10px; }
+.admin-fila-sirve label { display: inline-flex; gap: 6px; align-items: center; font-size: 0.9rem; }
+.th-multiple { box-shadow: inset 3px 0 0 var(--acento); }
+.celda-fuera-puesto { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(128, 128, 128, 0.06) 4px 8px); }
+.marca-codigo.puesto-codigo { letter-spacing: 0.01em; opacity: 0.85; }
+
+/* Importar cuadrante */
+.importar-entrada { margin: 8px 0 12px; }
+.importar-zona .admin-aviso ul { margin: 6px 0 6px 18px; padding: 0; }
+.importar-acciones { margin: 12px 0 24px; }

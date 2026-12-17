@@ -130,7 +130,13 @@
         const sub = a.p_subir||[], bor = a.p_borrar||[], hb = a.p_horas_borrar||[], hp = a.p_horas_poner||[];
         if (sub.some(x => !x.codigo || !x.fecha)) return no('datos_invalidos');
         window.__ultimoGuardarTurnos = { subir:sub, borrar:bor, horasBorrar:hb, horasPoner:hp };
-        sub.forEach(x => { const i = db.excepciones.findIndex(r => r.empleado_id===me && r.fecha===x.fecha); if (i>=0) db.excepciones[i].codigo = x.codigo; else db.excepciones.push({ empleado_id:me, fecha:x.fecha, codigo:x.codigo }); });
+        // Fases 23 y 24: correturnos y turno múltiple dicen a qué colectivo cubren (en el múltiple, uno de los que sirve)
+        const yo = db.empleados.find(e => e.id===me), col = yo && db.colectivos.find(c => c.codigo===yo.colectivo);
+        const cubridor = !!col && (col.tipo==='correturnos' || col.tipo==='multiple');
+        for (const x of sub) {
+          if (cubridor && ['M','T','N'].includes(x.codigo) && (!x.cubre || !db.colectivos.some(c => c.codigo===x.cubre && c.tipo==='turnos') || (col.tipo==='multiple' && !(col.sirve||[]).includes(x.cubre)))) return no('falta_colectivo');
+        }
+        sub.forEach(x => { const cu = cubridor && ['M','T','N'].includes(x.codigo) ? (x.cubre||null) : null; const i = db.excepciones.findIndex(r => r.empleado_id===me && r.fecha===x.fecha); if (i>=0) { db.excepciones[i].codigo = x.codigo; db.excepciones[i].cubre = cu; } else db.excepciones.push({ empleado_id:me, fecha:x.fecha, codigo:x.codigo, cubre:cu }); });
         db.excepciones = db.excepciones.filter(r => !(r.empleado_id===me && bor.includes(r.fecha)));
         db.horas_dia = db.horas_dia.filter(r => !(r.empleado_id===me && hb.includes(r.fecha)));
         hp.forEach(x => { const i = db.horas_dia.findIndex(r => r.empleado_id===me && r.fecha===x.fecha); if (i>=0) db.horas_dia[i].horas = x.horas; else db.horas_dia.push({ empleado_id:me, fecha:x.fecha, horas:x.horas }); });
@@ -141,8 +147,31 @@
       if (name==='push_borrar') { db.push_suscripciones = db.push_suscripciones.filter(x=>x.endpoint!==a.p_endpoint); return { data:{ ok:true }, error:null }; }
       if (name==='admin_editar_empleado') { const e = db.empleados.find(x=>x.id===a.p_id); if (!e) return no('no_encontrado'); if (!db.colectivos.some(c=>c.codigo===a.p_colectivo)) return no('datos_invalidos'); Object.assign(e, { nombre:a.p_nombre, iniciales:a.p_iniciales, colectivo:a.p_colectivo, inicio:a.p_inicio }); return ok(); }
       if (name==='admin_crear_subgrupo') { if (U.rol!=='administrador') return no('no_autorizado'); const n=(a.p_nombre||'').trim(); if(!n||n.length>40) return no('datos_invalidos'); if (db.colectivos.some(c=>c.nombre.toLowerCase()===n.toLowerCase())) return no('nombre_repetido'); const cod='sg'+(db.colectivos.length+1); db.colectivos.push({codigo:cod,nombre:n,icono:'👥',puesto:n,patron:db.colectivos.find(c=>c.codigo==='jornada').patron,dias_solape:0,orden:db.colectivos.length+1,tipo:'otro'}); return { data:{ok:true,codigo:cod}, error:null }; }
+      if (name==='admin_crear_turno_multiple') { if (U.rol!=='administrador') return no('no_autorizado'); const n=(a.p_nombre||'').trim(); if(!n||n.length>40) return no('datos_invalidos'); const sv=a.p_sirve||[]; if(!sv.length||sv.some(s=>!db.colectivos.some(c=>c.codigo===s&&c.tipo==='turnos'))) return no('sirve_invalido'); if (db.colectivos.some(c=>c.nombre.toLowerCase()===n.toLowerCase())) return no('nombre_repetido'); const cod='tm'+(db.colectivos.length+1); db.colectivos.push({codigo:cod,nombre:n,icono:'🔀',puesto:n,patron:['F'],dias_solape:0,orden:db.colectivos.length+1,tipo:'multiple',sirve:[...new Set(sv)].sort(),abreviatura:null,oculto:true}); window.__ultimaLlamada = [name, a]; return { data:{ok:true,codigo:cod}, error:null }; }
+      if (name==='admin_importar_cuadrante') {   // fase 25 (el servidor real se prueba aparte, en PostgreSQL)
+        if (U.rol!=='administrador') return no('no_autorizado');
+        window.__ultimaImportacion = a.p_filas;
+        const MX=['Xct','Yct','Xcp','Ycp','Xjt','Yjt'], porIni = {};
+        db.empleados.forEach(e => { const c = db.colectivos.find(k => k.codigo===e.colectivo); if (c && c.tipo==='multiple') porIni[e.iniciales.toUpperCase()] = { e, c }; });
+        const lun = (f) => { const d = new Date(f+'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10); };
+        let min=null, max=null; const ids = new Set(); const marcas = new Map();
+        for (const x of a.p_filas) {
+          const p = porIni[(x.iniciales||'').toUpperCase()]; if (!p) return { data:{ ok:false, motivo:'persona_desconocida', detalle:x.iniciales }, error:null };
+          let cubre = null;
+          if (['M','T','N'].includes(x.turno)) { const k = db.colectivos.find(k => k.tipo==='turnos' && p.c.sirve.includes(k.codigo) && ((k.abreviatura||'').toUpperCase()===x.puesto || k.codigo.toUpperCase()===x.puesto)); if (!k) return { data:{ ok:false, motivo:'puesto_invalido', detalle:x.iniciales }, error:null }; cubre = k.codigo; }
+          const i = db.excepciones.findIndex(r => r.empleado_id===p.e.id && r.fecha===x.fecha);
+          const fila = { empleado_id:p.e.id, fecha:x.fecha, codigo:x.turno, cubre };
+          if (i>=0) db.excepciones[i] = fila; else db.excepciones.push(fila);
+          ids.add(p.e.id); if (min===null||x.fecha<min) min=x.fecha; if (max===null||x.fecha>max) max=x.fecha;
+          if (x.marca) { marcas.set(p.e.id+'|'+lun(x.fecha), x.marca); p.e.marcas = [...new Set([...(p.e.marcas||[]), x.marca])].sort(); }
+        }
+        db.semanas_especiales = db.semanas_especiales.filter(r => !(ids.has(r.empleado_id) && MX.includes(r.codigo) && r.semana>=lun(min) && r.semana<=lun(max)));
+        marcas.forEach((m,k) => { const [id,sem] = k.split('|'); db.semanas_especiales.push({ empleado_id:id, semana:sem, codigo:m }); });
+        return { data:{ ok:true, dias:a.p_filas.length, semanas:marcas.size, personas:ids.size, desde:min, hasta:max }, error:null };
+      }
+      if (name==='admin_guardar_sirve') { if (U.rol!=='administrador') return no('no_autorizado'); const c=db.colectivos.find(x=>x.codigo===a.p_codigo&&x.tipo==='multiple'); if(!c) return no('no_encontrado'); const sv=a.p_sirve||[]; if(!sv.length||sv.some(s=>!db.colectivos.some(k=>k.codigo===s&&k.tipo==='turnos'))) return no('sirve_invalido'); c.sirve=[...new Set(sv)].sort(); return ok(); }
       if (name==='admin_renombrar_subgrupo') { const c=db.colectivos.find(x=>x.codigo===a.p_codigo); if(!c) return no('no_encontrado'); if(c.tipo==='turnos') return no('no_permitido'); const n=(a.p_nombre||'').trim(); if(!n) return no('datos_invalidos'); if (db.colectivos.some(x=>x.codigo!==c.codigo && x.nombre.toLowerCase()===n.toLowerCase())) return no('nombre_repetido'); c.nombre=n; return ok(); }
-      if (name==='admin_borrar_subgrupo') { const c=db.colectivos.find(x=>x.codigo===a.p_codigo); if(!c) return no('no_encontrado'); if(c.tipo!=='otro'||c.codigo==='jornada') return no('no_permitido'); if (db.empleados.some(e=>e.colectivo===c.codigo)) return no('tiene_empleados'); db.colectivos=db.colectivos.filter(x=>x!==c); return ok(); }
+      if (name==='admin_borrar_subgrupo') { const c=db.colectivos.find(x=>x.codigo===a.p_codigo); if(!c) return no('no_encontrado'); if(!['otro','multiple'].includes(c.tipo)||c.codigo==='jornada') return no('no_permitido'); if (db.empleados.some(e=>e.colectivo===c.codigo)) return no('tiene_empleados'); db.colectivos=db.colectivos.filter(x=>x!==c); return ok(); }
       if (name==='admin_guardar_anual_ver') { if (U.rol!=='administrador') return no('no_autorizado'); const e = emp(a.p_empleado); if (!e) return no('no_encontrado'); e.anual_ver = a.p_ver; return ok(); }
       if (name==='admin_guardar_ver_horas') { if (U.rol!=='administrador') return no('no_autorizado'); const e = emp(a.p_empleado); if (!e) return no('no_encontrado'); e.ver_horas = a.p_ver; return ok(); }
       if (name==='admin_guardar_marcas') { if (U.rol!=='administrador') return no('no_autorizado'); const e = emp(a.p_empleado); if (a.p_marcas.length && e.ver_calendario_de) return no('incompatible'); e.marcas = a.p_marcas; return ok(); }
@@ -159,9 +188,18 @@
         const y = emp(me), d = emp(a.p_destinatario);
         if (!y || !d || y.id===d.id) return no('destinatario_invalido');
         const tur = c => db.colectivos.find(x=>x.codigo===c).tipo==='turnos';
-        if (!((tur(y.colectivo) && y.colectivo===d.colectivo) || (db.colectivos.find(x=>x.codigo===y.colectivo).tipo==='correturnos' && tur(d.colectivo)) || (tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos'))) return no(tur(y.colectivo)||y.colectivo==='correturnos' ? 'destinatario_invalido' : 'colectivo_no_permitido');
+        const cy = db.colectivos.find(x=>x.codigo===y.colectivo), cd = db.colectivos.find(x=>x.codigo===d.colectivo);
+        const exc = (e,f) => db.excepciones.find(r=>r.empleado_id===e && r.fecha===f);
+        const mult = (cy.tipo==='multiple' && ((cd.tipo==='multiple' && cy.codigo===cd.codigo) || (cd.tipo==='turnos' && (cy.sirve||[]).includes(cd.codigo)))) || (cy.tipo==='turnos' && cd.tipo==='multiple' && (cd.sirve||[]).includes(cy.codigo));
+        if (mult) { for (const x of a.p_dias) {
+            if (cy.tipo==='multiple' && cd.tipo==='turnos' && ['M','T','N'].includes(x.codigo_solicitante) && (exc(y.id,x.fecha)||{}).cubre!==cd.codigo) return no('datos_invalidos');
+            if (cy.tipo==='turnos' && cd.tipo==='multiple' && ['M','T','N'].includes(x.codigo_destinatario) && (exc(d.id,x.fecha)||{}).cubre!==cy.codigo) return no('datos_invalidos');
+            if (x.fecha <= hoy) return no('fecha_pasada');
+        } }
+        else if (cy.tipo==='multiple' || cd.tipo==='multiple') return no('destinatario_invalido');
+        if (!mult) if (!((tur(y.colectivo) && y.colectivo===d.colectivo) || (db.colectivos.find(x=>x.codigo===y.colectivo).tipo==='correturnos' && tur(d.colectivo)) || (tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos'))) return no(tur(y.colectivo)||y.colectivo==='correturnos' ? 'destinatario_invalido' : 'colectivo_no_permitido');
         for (const x of a.p_dias) {
-          if (tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos' && !['M','T','N'].includes(x.codigo_destinatario)) return no('datos_invalidos');
+          if (!mult && tur(y.colectivo) && db.colectivos.find(x=>x.codigo===d.colectivo).tipo==='correturnos' && !['M','T','N'].includes(x.codigo_destinatario)) return no('datos_invalidos');
           if (x.fecha <= hoy) return no('fecha_pasada');
           if (db.cambios_solicitudes.some(s => s.estado==='pendiente' && db.cambios_dias.some(q => q.solicitud_id===s.id && q.fecha===x.fecha) && [s.solicitante_id,s.destinatario_id].some(i => i===y.id||i===d.id))) return no('ya_hay_solicitud');
         }
@@ -182,8 +220,12 @@
         if (s.estado!=='pendiente') return no('ya_cerrada');
         if (s.primer_dia <= hoy) { s.estado='caducada'; s.cerrada_en=nowIso; return no('caducada'); }
         if (a.p_aceptar) db.cambios_dias.filter(d=>d.solicitud_id===s.id).forEach(d => {
-          const put = (e,c) => { const r = db.excepciones.find(x=>x.empleado_id===e && x.fecha===d.fecha); if (r) r.codigo=c; else db.excepciones.push({ empleado_id:e, fecha:d.fecha, codigo:c }); };
-          put(s.solicitante_id, d.codigo_destinatario); put(s.destinatario_id, d.codigo_solicitante);
+          const put = (e,c,cub) => { const r = db.excepciones.find(x=>x.empleado_id===e && x.fecha===d.fecha); if (r) { r.codigo=c; if (cub!==undefined) r.cubre=cub; } else db.excepciones.push({ empleado_id:e, fecha:d.fecha, codigo:c, cubre:cub||null }); };
+          const em = i => db.empleados.find(x=>x.id===i), ct = i => db.colectivos.find(x=>x.codigo===em(i).colectivo), cb = (i) => (db.excepciones.find(x=>x.empleado_id===i && x.fecha===d.fecha)||{}).cubre||null;
+          const mtn = c => ['M','T','N'].includes(c);
+          const cubSol = ct(s.solicitante_id).tipo==='multiple' && mtn(d.codigo_destinatario) ? (ct(s.destinatario_id).tipo==='turnos' ? ct(s.destinatario_id).codigo : ct(s.destinatario_id).tipo==='multiple' ? cb(s.destinatario_id) : null) : undefined;
+          const cubDes = ct(s.destinatario_id).tipo==='multiple' && mtn(d.codigo_solicitante) ? (ct(s.solicitante_id).tipo==='turnos' ? ct(s.solicitante_id).codigo : ct(s.solicitante_id).tipo==='multiple' ? cb(s.solicitante_id) : null) : undefined;
+          put(s.solicitante_id, d.codigo_destinatario, cubSol); put(s.destinatario_id, d.codigo_solicitante, cubDes);
           const h = db.cambios_hechos;
           if (h.some(x => x.empleado_id===s.solicitante_id && x.fecha===d.fecha && x.con_empleado_id===s.destinatario_id && x.codigo_cedido===d.codigo_destinatario)) {
             db.cambios_hechos = h.filter(x => !(x.fecha===d.fecha && [s.solicitante_id,s.destinatario_id].includes(x.empleado_id)));

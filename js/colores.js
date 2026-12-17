@@ -6,7 +6,8 @@
 // (las marcas semanales D, CTD, CT1... también se pueden recolorear)
 const PREFIJO_COLOR = {
     M: "m", T: "t", N: "n", F: "f", P: "p", I: "i", S: "s", V: "v", E: "e", J: "j", LD: "ld", B: "b",
-    D: "d", CTD: "ctd", CT1: "ct1", CT2: "ct2", CT3: "ct3", CT4: "ct4", CTY: "cty"
+    D: "d", CTD: "ctd", CT1: "ct1", CT2: "ct2", CT3: "ct3", CT4: "ct4", CTY: "cty",
+    Xct: "xct", Yct: "yct", Xcp: "xcp", Ycp: "ycp", Xjt: "xjt", Yjt: "yjt"
 };
 
 // Paleta amplia: 12 tonos en 4 intensidades + una fila de grises

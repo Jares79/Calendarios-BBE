@@ -1,0 +1,25 @@
+FASE 26 · Anual solo con letras + modo BORRADOR  (sw.js: bbe-v35)
+
+QUÉ HACE
+1) Calendario anual: las personas del Turno múltiple salen solo con la letra del turno (M, T, N, P, I, F...),
+   sin celdas partidas ni marcas de semana (Xct, Yct...). Las marcas siguen viéndose en el calendario mensual.
+2) Borrador: un colectivo marcado como «Borrador» solo lo ven los administradores y sus propios integrantes.
+   Para el resto de usuarios no existe: ni el colectivo, ni las personas, ni sus turnos, marcas u horas.
+   Se aplica en Supabase, así que vale también para la versión de main (aunque main sea código antiguo).
+   El Turno múltiple existente pasa a borrador al ejecutar el script, y los nuevos nacen como borrador.
+
+ORDEN (importante)
+1. Supabase → SQL Editor → pegar supabase/fase26-borrador.sql → Run. (Se puede repetir sin problema.)
+   Desde ese momento, los usuarios normales (también en main) dejan de ver el turno múltiple y a sus 4 personas.
+2. Subir a GitHub, a la rama develop, los ficheros de este zip (sw.js, js/..., css no cambia).
+3. NO hace falta pasar nada a main.
+
+CUANDO SEA OFICIAL
+Administración → Personal a turnos → Turno múltiple → quitar la casilla «Borrador». Y ya se puede pasar develop a main.
+
+DESHACER
+supabase/fase26-deshacer.sql (quita el filtro; todo vuelve a verse para todos).
+
+NOTAS
+- Los administradores lo ven todo siempre. Los integrantes del borrador ven su colectivo y sus datos.
+- Las 4 personas del turno múltiple siguen pudiendo entrar y ver su calendario.

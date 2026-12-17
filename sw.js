@@ -7,7 +7,7 @@
 // si no hay red, lo último guardado. Para forzar que todos descarguen de nuevo los
 // archivos, cambia el número de VERSION.
 
-const VERSION = "bbe-v32";
+const VERSION = "bbe-v37";
 
 const ARCHIVOS = [
     "./",
@@ -30,6 +30,7 @@ const ARCHIVOS = [
     "js/horas.js",
     "js/admin.js",
     "js/admin-fechas.js",
+    "js/importar.js",
     "js/edicion.js",
     "js/colores.js",
     "js/atras.js",

@@ -56,7 +56,10 @@ async function consultar() {
         });
         // Quien ese día cubre a este colectivo (correturnos…): ya sale en el resumen del día por su propio colectivo
         if (c.tipo === "turnos") {
-            cubridoresDe(c.codigo, valor).forEach(({ emp, info }) => { html += pintar(`${emp.nombre} · cubre`, info); });
+            cubridoresDe(c.codigo, valor).forEach(({ emp, info }) => {
+                // El turno múltiple es titular del puesto (no «cubre»): sale con la etiqueta de ese colectivo
+                html += pintar(esTurnoMultiple(emp) ? `${emp.nombre} · ${abreviaturaDe(c.codigo)}` : `${emp.nombre} · cubre`, info);
+            });
         }
         html += "</div>";
     });
@@ -167,9 +170,13 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
             textoOrigen(info)
         ),
         info.cubre && buscarColectivo(info.cubre)
-            ? el("p", { class: "detalle-linea" },
-                el("span", { class: "detalle-etiqueta", text: "Cubre" }),
-                el("span", { text: `${buscarColectivo(info.cubre).icono} ${buscarColectivo(info.cubre).nombre}` }))
+            ? (esTurnoMultiple(empleado)
+                ? el("p", { class: "detalle-linea" },
+                    el("span", { class: "detalle-etiqueta", text: "Puesto" }),
+                    el("span", { text: `${abreviaturaDe(info.cubre)} · ${buscarColectivo(info.cubre).nombre}` }))
+                : el("p", { class: "detalle-linea" },
+                    el("span", { class: "detalle-etiqueta", text: "Cubre" }),
+                    el("span", { text: `${buscarColectivo(info.cubre).icono} ${buscarColectivo(info.cubre).nombre}` })))
             : null,
         esMio && !esPerfilFamiliar() && typeof crearLineaHorasFicha === "function" ? crearLineaHorasFicha(fechaISO, empleado) : null,
         verPareja
@@ -289,10 +296,13 @@ async function verCalendario(anioParam, colectivoParam) {
         if (c.tipo !== "turnos") return [];
         const ids = new Set();
         for (const [clave, col] of excepcionesCubre) if (col === c.codigo && clave.slice(-10).startsWith(`${anio}-`)) ids.add(clave.slice(0, -11));
-        return [...ids].map(buscarEmpleadoPorId).filter(e => e && e.activo !== false)
+        return [...ids].map(buscarEmpleadoPorId).filter(e => e && e.activo !== false && !esTurnoMultiple(e))
             .sort((x, y) => x.nombre.localeCompare(y.nombre)).map(emp => ({ emp, cubreDe: c.codigo }));
     };
-    const columnasDe = (c) => [...empleadosActivos(c).map(emp => ({ emp, cubreDe: null })), ...invitadosDe(c)];
+    // Los de turno múltiple son titulares de los colectivos que sirven: una columna más en cada uno (puesto = ese colectivo),
+    // con su turno M, T o N solo los días que trabajan en ese puesto
+    const titularesDe = (c) => c.tipo === "turnos" ? titularesMultiplesDe(c.codigo).map(emp => ({ emp, cubreDe: null, puesto: c.codigo })) : [];
+    const columnasDe = (c) => [...empleadosActivos(c).map(emp => ({ emp, cubreDe: null, puesto: null })), ...titularesDe(c), ...invitadosDe(c)];
     let columnas = [];
     let tituloVista = "Planificación anual";
     if (codigo === "todos") {
@@ -317,10 +327,10 @@ async function verCalendario(anioParam, colectivoParam) {
 
     html += `<div class="anual-scroll"><table class="tabla-anual-unificada"><thead><tr>`;
     html += `<th class="col-fecha"><span>Fecha</span></th><th class="col-dia"><span>Día</span></th>`;
-    columnas.forEach(({ emp, cubreDe }) => {
+    columnas.forEach(({ emp, cubreDe, puesto }) => {
         html += cubreDe
             ? `<th class="th-vertical th-invitado"><span>${esc(emp.nombre)} · cubre</span></th>`
-            : `<th class="th-vertical"><span>${esc(emp.nombre)}</span></th>`;
+            : `<th class="th-vertical${puesto ? " th-multiple" : ""}"><span>${esc(emp.nombre)}</span></th>`;
     });
     html += `</tr></thead><tbody>`;
 
@@ -344,20 +354,26 @@ async function verCalendario(anioParam, colectivoParam) {
         html += `<td class="celda-fecha col-fecha">${diaF}/${mesF}</td>`;
         html += `<td class="celda-fecha col-dia">${nombreDia}</td>`;
 
-        columnas.forEach(({ emp, cubreDe }) => {
+        columnas.forEach(({ emp, cubreDe, puesto }) => {
             // Quien cubre a este colectivo solo tiene celda los días que lo cubre
             if (cubreDe && excepcionesCubre.get(claveExcepcion(emp.id, iso)) !== cubreDe) {
                 html += `<td class="celda-turno celda-invitado"></td>`;
                 return;
             }
             const info = infoTurno(iso, emp);
+            // Turno múltiple en la columna de un colectivo: un M, T o N solo se ve si ese día trabaja en ese puesto
+            if (puesto && TURNOS_QUE_CUBREN.includes(info.codigo) && info.cubre !== puesto) {
+                html += `<td class="celda-turno celda-fuera-puesto"></td>`;
+                return;
+            }
             const titulo = `${emp.nombre} · ${formatearFecha(iso)} (${nombreDia}): ${info.texto}${info.marca ? " · " + info.marca.texto : ""}`;
-            const interior = info.partida
+            const sinPartir = esTurnoMultiple(emp);   // turno múltiple: solo la letra del turno, sin celda partida ni marcas de semana
+            const interior = info.partida && !sinPartir
                 ? `<span class="tm-arriba ${info.marca ? info.marca.clase : "sin-marca"}">${info.marca ? esc(info.marca.codigo) : ""}</span><span class="tm-abajo">${esc(inicial(info))}</span>`
                 : esc(inicial(info));
             html += `
                 <td class="celda-turno">
-                    <button type="button" class="td-celda-turno ${info.clase}${claseLargo(info)}${info.manual ? " editado" : ""}${info.partida ? " con-marca" : ""}" data-fecha="${iso}" data-emp="${esc(emp.id)}" title="${esc(titulo)}">${interior}</button>
+                    <button type="button" class="td-celda-turno ${info.clase}${claseLargo(info)}${info.manual && !esTurnoMultiple(emp) ? " editado" : ""}${info.partida && !sinPartir ? " con-marca" : ""}" data-fecha="${iso}" data-emp="${esc(emp.id)}" title="${esc(titulo)}">${interior}</button>
                 </td>
             `;
         });

@@ -1,0 +1,4 @@
+NUEVO ICONO (sw.js: bbe-v37). No lleva SQL.
+Subir a GitHub (rama develop, y luego main cuando te guste): la carpeta img/ (5 ficheros, mismos nombres que los de ahora) y sw.js.
+NO se toca LOGO_BBE_SOLO.png (es el logo de la cabecera).
+Para ver el icono nuevo en un móvil ya instalado hay que desinstalar la app y volver a instalarla; en escritorio, quitar la app instalada y reinstalarla (o esperar a que se actualice sola).

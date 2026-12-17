@@ -244,7 +244,7 @@ async function guardarCambiosCalendario(cambios) {
 
     // Correturnos (y jornada partida con turnos libres): un M, T o N siempre dice a qué colectivo cubre
     if (requiereColectivoQueCubre(empleado) && cambios.some(c => c.codigo && TURNOS_QUE_CUBREN.includes(c.codigo) && !c.cubre)) {
-        mostrarToast("Elige a qué colectivo cubres.", true);
+        mostrarToast(esTurnoMultiple(empleado) ? "Elige el puesto." : "Elige a qué colectivo cubres.", true);
         return false;
     }
 
@@ -324,7 +324,7 @@ async function guardarCambiosCalendario(cambios) {
         });
         verMiCalendario();
         const motivo = fallo.motivo === "no_autorizado" ? " No tienes permiso para guardar este calendario."
-            : fallo.motivo === "falta_colectivo" ? " Elige a qué colectivo cubres."
+            : fallo.motivo === "falta_colectivo" ? (esTurnoMultiple(empleado) ? " Elige el puesto." : " Elige a qué colectivo cubres.")
             : fallo.motivo === "datos_invalidos" ? " Algún dato no es válido." : "";
         mostrarToast("No se pudo guardar." + (motivo || " Inténtalo de nuevo."), true);
         return false;
@@ -387,7 +387,7 @@ async function guardarTurnosEnServidor(empleado, subir, borrar, limpiarHoras, po
 function ultimoCubre(empleado) {
     try {
         const v = localStorage.getItem("bbe-cubre-" + empleado.id);
-        return colectivos.some(c => c.codigo === v && c.tipo === "turnos") ? v : null;
+        return opcionesCubreDe(empleado).some(c => c.codigo === v) ? v : null;
     } catch (e) { return null; }
 }
 function guardarUltimoCubre(empleado, codigo) {
@@ -396,26 +396,28 @@ function guardarUltimoCubre(empleado, codigo) {
 
 // «¿A qué colectivo cubres?»: botones con los colectivos de turnos. Se acuerda del último que se eligió.
 function crearSelectorCubre(empleado, actual) {
-    const cols = colectivos.filter(c => c.tipo === "turnos");
-    let elegido = actual && cols.some(c => c.codigo === actual) ? actual : ultimoCubre(empleado);
+    const cols = opcionesCubreDe(empleado);
+    const multiple = esTurnoMultiple(empleado);
+    // Quien es de turno múltiple y solo sirve a un colectivo no tiene que elegir
+    let elegido = actual && cols.some(c => c.codigo === actual) ? actual : (ultimoCubre(empleado) || (multiple && cols.length === 1 ? cols[0].codigo : null));
     const aviso = el("p", { class: "error-texto", role: "alert" });
-    const fila = el("div", { class: "selector-cubre", role: "group", "aria-label": "Colectivo que cubres" });
+    const fila = el("div", { class: "selector-cubre", role: "group", "aria-label": multiple ? "Puesto en el que trabajas" : "Colectivo que cubres" });
     const pintar = () => fila.replaceChildren(...cols.map(c => el("button", {
         type: "button", "data-cubre": c.codigo,
         class: "chip-cubre" + (c.codigo === elegido ? " elegido" : ""),
         "aria-pressed": c.codigo === elegido ? "true" : "false",
-        text: `${c.icono} ${c.nombre}`,
+        text: multiple ? `${abreviaturaDe(c.codigo)} · ${c.nombre}` : `${c.icono} ${c.nombre}`,
         onclick: () => { elegido = c.codigo; aviso.textContent = ""; pintar(); }
     })));
     pintar();
     const elemento = el("div", { class: "bloque-cubre" },
-        el("p", { class: "detalle-etiqueta", text: "Si pones M, T o N: ¿a qué colectivo cubres?" }), fila, aviso);
+        el("p", { class: "detalle-etiqueta", text: multiple ? "Si pones M, T o N: ¿en qué puesto?" : "Si pones M, T o N: ¿a qué colectivo cubres?" }), fila, aviso);
     return {
         elemento,
         // Colectivo que se guarda con ese turno: null si no hace falta; undefined si hace falta y no se ha elegido (se avisa)
         valorPara(codigo) {
             if (!TURNOS_QUE_CUBREN.includes(codigo)) return null;
-            if (!elegido) { aviso.textContent = "Elige a qué colectivo cubres."; return undefined; }
+            if (!elegido) { aviso.textContent = multiple ? "Elige el puesto." : "Elige a qué colectivo cubres."; return undefined; }
             guardarUltimoCubre(empleado, elegido);
             return elegido;
         }

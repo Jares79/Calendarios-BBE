@@ -80,7 +80,7 @@ function formatoHoras(h) {
 function veHoras(empleado) {
     if (!empleado) return false;
     const c = buscarColectivo(empleado.colectivo);
-    return !!c && (c.tipo === "turnos" || empleado.verHoras === true);
+    return !!c && (c.tipo === "turnos" || c.tipo === "multiple" || empleado.verHoras === true);
 }
 
 function textoColectivo(empleado) {

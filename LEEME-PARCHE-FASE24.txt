@@ -1,0 +1,32 @@
+FASE 24 · Colectivo «Turno múltiple» (parte 1: colectivo, editor y vista)
+===========================================================================
+
+ORDEN (importante)
+1. En Supabase > SQL Editor ejecuta  supabase/fase24-turno-multiple.sql  (se puede repetir sin problema).
+   Hazlo ANTES de subir los archivos de la app.
+2. Sube a GitHub (rama develop) el contenido de este zip, respetando las carpetas.
+3. Prueba en la dirección de develop y, si va bien, pásalo a main.
+
+QUÉ HACE
+- Nuevo tipo de colectivo «Turno múltiple», dentro de «Personal a turnos». Al crearlo eliges a qué colectivos
+  de turnos sirve (Control y Campo ahora; mañana podría ser también Jefes de Turno).
+- Quien está en él es titular de esos colectivos: sale como una columna más en el calendario anual de cada uno.
+- Sus M, T y N exigen elegir el puesto antes de guardar (Control o Campo) y se ven con la etiqueta CT o CP.
+  En el anual de Control solo se ve su M, T o N los días que trabaja en Control; P, I, F, vacaciones y baja se ven en los dos.
+- No tiene ciclo: los días sin turno puesto salen F. Pueden poner cualquier turno, también S y las vacaciones.
+- Ven su resumen de horas anuales, con las mismas horas por turno que los demás. No salen avisos de hueco de cobertura.
+- Cada colectivo de turnos tiene una «Abreviatura» (CT, CP, JT) que se cambia en su desplegable de Administración.
+
+TODAVÍA NO (siguientes fases)
+- Las marcas Xct, Yct, Xcp y Ycp de las semanas de partida.
+- La carga del cuadrante desde el CSV de la plantilla de Excel.
+- Los cambios de turno con o entre estas personas (por ahora no aparece el botón de cambios para ellas).
+
+DESPUÉS DE SUBIRLO, PARA EMPEZAR
+1. Administración > Personal a turnos > «Crear turno múltiple»: nombre «Turno múltiple», marca Control y Campo.
+2. Crea las cuentas de OMT y HGL dentro de ese colectivo, y pasa IKA y AEG desde correturnos (ficha > colectivo).
+
+ARCHIVOS
+ sw.js (bbe-v33), css/styles.css, js/admin.js, js/calendario.js, js/CalendarioMensual.js, js/cambios.js, js/datos.js,
+ js/edicion.js, js/horas.js, js/turnos.js, supabase/fase24-turno-multiple.sql,
+ pruebas/t24.py y pruebas/fake-supabase.js (solo para las pruebas; no se publican).
