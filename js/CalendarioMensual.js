@@ -106,17 +106,18 @@ function verMiCalendario() {
         const ver = otra ? infoOtraPersona(iso, otra) : (verPareja ? infoPareja(iso, empleado) : null);
 
         const esHoy = iso === hoyISO ? " hoy" : "";
-        const marcas = claseLargo(info) + (info.manual ? " editado" : "") + (info.partida || ver ? " con-marca" : "") + (seleccionCambio.has(iso) ? " seleccionado" : "");
+        // Quien es de turno múltiple no tiene ciclo: todo lo suyo es «puesto a mano», así que no se marca como cambio
+        const marcas = claseLargo(info) + (info.manual && !esTurnoMultiple(empleado) ? " editado" : "") + (info.partida || ver ? " con-marca" : "") + (seleccionCambio.has(iso) ? " seleccionado" : "");
         const textoMarca = (info.marca ? ` · ${info.marca.texto}` : "") + (ver && !ver.vacio ? ` · ${otra ? otra.nombre : parejaConfig.nombre}: ${ver.texto}` : "");
         // Celda partida: arriba la marca de la semana (colectivos con marcas) o lo de la otra persona; abajo el turno
         const interior = ver
             ? htmlMitadesOtra(info, ver, `<span class="numero-dia">${dia}</span>`)
             : info.partida
-                ? htmlMitades(info, `<span class="numero-dia">${dia}</span>`)
+                ? htmlMitades(info, `<span class="numero-dia">${dia}</span>`, esTurnoMultiple(empleado) && info.cubre ? abreviaturaDe(info.cubre) : null)
                 : `<span class="numero-dia">${dia}</span><span class="turno-dia">${esc(inicial(info))}</span>`;
         html += `
             <button type="button" class="dia-calendario ${info.clase}${esHoy}${marcas}" data-fecha="${iso}" data-emp="${esc(empleado.id)}" aria-label="${esc(fechaLarga(iso))}: ${esc(info.texto)}${esc(info.cubre && buscarColectivo(info.cubre) ? (esTurnoMultiple(empleado) ? " · puesto " + buscarColectivo(info.cubre).nombre : " · cubre a " + buscarColectivo(info.cubre).nombre) : "")}${esc(textoMarca)}">
-                ${interior}${info.cubre && buscarColectivo(info.cubre) ? (esTurnoMultiple(empleado) ? `<span class="cubre-tag cubre-tag-texto" aria-hidden="true">${esc(abreviaturaDe(info.cubre))}</span>` : `<span class="cubre-tag" aria-hidden="true">${esc(buscarColectivo(info.cubre).icono)}</span>`) : ""}
+                ${interior}${info.cubre && buscarColectivo(info.cubre) ? (esTurnoMultiple(empleado) ? (info.partida || ver ? "" : `<span class="cubre-tag cubre-tag-texto" aria-hidden="true">${esc(abreviaturaDe(info.cubre))}</span>`) : `<span class="cubre-tag" aria-hidden="true">${esc(buscarColectivo(info.cubre).icono)}</span>`) : ""}
             </button>
         `;
     }

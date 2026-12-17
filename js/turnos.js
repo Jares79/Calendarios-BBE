@@ -25,7 +25,8 @@ const TURNOS = {
 };
 
 // Marcas (mitad de arriba de la celda) de quienes el administrador activa para ello:
-// D = disponible y CTD, CT1... CTY (semanas de correturno). Se ponen por semana o por día.
+// D = disponible, CTD, CT1... CTY (semanas de correturno) y Xct, Yct, Xcp, Ycp, Xjt, Yjt (semanas X / Y del turno múltiple).
+// Se ponen por semana o por día.
 // No son turnos del día: van por semana (de lunes a domingo) y no cambian el turno de abajo.
 const MARCAS = {
     D:   { texto: "Disponible",     clase: "marca-d" },
@@ -34,8 +35,17 @@ const MARCAS = {
     CT2: { texto: "Correturno CT2", clase: "marca-ct2" },
     CT3: { texto: "Correturno CT3", clase: "marca-ct3" },
     CT4: { texto: "Correturno CT4", clase: "marca-ct4" },
-    CTY: { texto: "Correturno CTY", clase: "marca-cty" }
+    CTY: { texto: "Correturno CTY", clase: "marca-cty" },
+    // Semanas de jornada partida de un puesto (turno múltiple): X = primera semana de la pareja, Y = la segunda
+    Xct: { texto: "Semana X de Control",         clase: "marca-xct" },
+    Yct: { texto: "Semana Y de Control",         clase: "marca-yct" },
+    Xcp: { texto: "Semana X de Campo",           clase: "marca-xcp" },
+    Ycp: { texto: "Semana Y de Campo",           clase: "marca-ycp" },
+    Xjt: { texto: "Semana X de Jefes de Turno",  clase: "marca-xjt" },
+    Yjt: { texto: "Semana Y de Jefes de Turno",  clase: "marca-yjt" }
 };
+// Las que carga el CSV de la plantilla (Control, Campo y, por si hace falta, Jefes de Turno)
+const MARCAS_XY = ["Xct", "Yct", "Xcp", "Ycp", "Xjt", "Yjt"];
 
 // ¿Hay alguien con marcas activadas?
 function hayMarcasEnUso() {
@@ -195,10 +205,12 @@ function inicial(info) {
 
 // Contenido de una celda partida en dos mitades (arriba la marca de la semana, abajo el turno).
 // Devuelve HTML con textos ya escapados; las clases salen de constantes.
-function htmlMitades(info, extraArriba) {
+// puesto: etiqueta corta (CT, CP...) de quien trabaja en varios puestos; ocupa la mitad de arriba los días sin marca
+function htmlMitades(info, extraArriba, puesto) {
     const claseArriba = info.marca ? info.marca.clase : "sin-marca";
     const codigoMarca = info.marca ? esc(info.marca.codigo) : "";
-    return `<span class="mitad-arriba ${claseArriba}">${extraArriba || ""}<span class="marca-codigo">${codigoMarca}</span></span>` +
+    const textoPuesto = !info.marca && puesto ? `<span class="marca-codigo puesto-codigo">${esc(puesto)}</span>` : "";
+    return `<span class="mitad-arriba ${claseArriba}">${extraArriba || ""}${textoPuesto || `<span class="marca-codigo">${codigoMarca}</span>`}</span>` +
            `<span class="mitad-abajo"><span class="turno-dia">${esc(inicial(info))}</span></span>`;
 }
 

@@ -170,9 +170,13 @@ function seleccionarDia(fechaISO, empleadoId, sinAnimar) {
             textoOrigen(info)
         ),
         info.cubre && buscarColectivo(info.cubre)
-            ? el("p", { class: "detalle-linea" },
-                el("span", { class: "detalle-etiqueta", text: "Cubre" }),
-                el("span", { text: `${buscarColectivo(info.cubre).icono} ${buscarColectivo(info.cubre).nombre}` }))
+            ? (esTurnoMultiple(empleado)
+                ? el("p", { class: "detalle-linea" },
+                    el("span", { class: "detalle-etiqueta", text: "Puesto" }),
+                    el("span", { text: `${abreviaturaDe(info.cubre)} · ${buscarColectivo(info.cubre).nombre}` }))
+                : el("p", { class: "detalle-linea" },
+                    el("span", { class: "detalle-etiqueta", text: "Cubre" }),
+                    el("span", { text: `${buscarColectivo(info.cubre).icono} ${buscarColectivo(info.cubre).nombre}` })))
             : null,
         esMio && !esPerfilFamiliar() && typeof crearLineaHorasFicha === "function" ? crearLineaHorasFicha(fechaISO, empleado) : null,
         verPareja
@@ -368,7 +372,7 @@ async function verCalendario(anioParam, colectivoParam) {
                 : esc(inicial(info));
             html += `
                 <td class="celda-turno">
-                    <button type="button" class="td-celda-turno ${info.clase}${claseLargo(info)}${info.manual ? " editado" : ""}${info.partida ? " con-marca" : ""}" data-fecha="${iso}" data-emp="${esc(emp.id)}" title="${esc(titulo)}">${interior}${esTurnoMultiple(emp) && info.cubre ? `<span class="td-etiqueta-puesto">${esc(abreviaturaDe(info.cubre))}</span>` : ""}</button>
+                    <button type="button" class="td-celda-turno ${info.clase}${claseLargo(info)}${info.manual && !esTurnoMultiple(emp) ? " editado" : ""}${info.partida ? " con-marca" : ""}" data-fecha="${iso}" data-emp="${esc(emp.id)}" title="${esc(titulo)}">${interior}</button>
                 </td>
             `;
         });

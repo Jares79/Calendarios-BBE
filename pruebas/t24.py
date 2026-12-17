@@ -66,7 +66,7 @@ with sync_playwright() as p:
     cab=pg.locator('.tabla-anual-unificada th.th-vertical').all_inner_texts()
     comprobar('en Control aparecen Iker y Oscar como columnas propias (no «cubre»)', 'Iker' in cab and 'Oscar' in cab and not any('cubre' in x for x in cab), str(cab))
     def an(emp,f): return pg.evaluate(f"(document.querySelector('.td-celda-turno[data-emp=\"{emp}\"][data-fecha=\"{f}\"]')||{{}}).textContent ?? null")
-    comprobar('Iker en Control: M el 20/11 (con etiqueta CT)', (an('e-ika','2026-11-20') or '').replace(' ','').startswith('M') and 'CT' in (an('e-ika','2026-11-20') or ''), str(an('e-ika','2026-11-20')))
+    comprobar('Iker en Control: M el 20/11', (an('e-ika','2026-11-20') or '').replace(' ','').startswith('M'), str(an('e-ika','2026-11-20')))
     comprobar('Iker en Control: el T del 21/11 es de Campo → celda vacía', an('e-ika','2026-11-21') is None)
     comprobar('Iker en Control: P el 22/11 se ve (vale para los dos puestos)', (an('e-ika','2026-11-22') or '').strip().startswith('P'), str(an('e-ika','2026-11-22')))
     comprobar('Oscar en Control: M el 26/11 sí, N del 25/11 (Campo) no', an('e-omt','2026-11-25') is None and (an('e-omt','2026-11-26') or '').strip().startswith('M'))

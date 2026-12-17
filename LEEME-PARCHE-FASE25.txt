@@ -1,0 +1,35 @@
+FASE 25 · Turno múltiple, parte 2: marcas X / Y, etiqueta del puesto y carga del cuadrante
+==========================================================================================
+
+ORDEN (importante)
+1. En Supabase > SQL Editor ejecuta  supabase/fase25-marcas-importar.sql  (se puede repetir sin problema).
+   Hazlo ANTES de subir los archivos de la app.
+2. Sube a GitHub (rama develop) el contenido de este zip, respetando las carpetas.
+3. Prueba en la dirección de develop y, si va bien, pásalo a main.
+
+QUÉ HACE
+- Marcas nuevas de semana: Xct, Yct (Control), Xcp, Ycp (Campo) y Xjt, Yjt (Jefes de Turno, preparadas por si hacen falta).
+  Salen en la mitad de arriba de la celda, como las de correturnos. Se activan por persona en
+  Administración > Disponibilidades y CT (la carga del cuadrante activa sola las que usa cada persona).
+- Puesto (CT, CP...) en la celda del mes: arriba a la derecha, con letra legible, los días de M, T y N.
+  Así no choca con la estrella de Google. Las semanas de partida enseñan ahí su marca (Xct, Ycp...).
+  En el calendario anual ya no hay etiqueta de puesto. La ficha del día sigue diciendo «Puesto».
+- Las personas de turno múltiple ya no llevan el icono de «cambiado a mano» (todo lo suyo lo está).
+- Administración > «Importar cuadrante»: subes el CSV de la hoja «Carga app» de la plantilla de Excel, la app lo
+  comprueba y te enseña un resumen (filas, personas, M/T/N por puesto, semanas con marca) o los errores con su
+  número de fila. Al pulsar Importar se carga todo de una vez o no se carga nada, sustituyendo lo que esas personas
+  ya tengan puesto en esos días y las marcas X / Y de esas semanas.
+
+PARA EMPEZAR
+1. Si no lo has hecho: crea el colectivo «Turno múltiple» (Control y Campo) y pasa ahí a IKA, OMT, HGL y AEG
+   (OMT y HGL hay que crearlos).
+2. Las iniciales de la fila 1 de la plantilla deben ser las de la app.
+3. Administración > Importar cuadrante > elige el CSV > revisa el resumen > Importar.
+
+TODAVÍA NO
+- Los cambios de turno con o entre estas personas.
+
+ARCHIVOS
+ sw.js (bbe-v34), index.html, css/styles.css, js/importar.js (nuevo), js/turnos.js, js/CalendarioMensual.js,
+ js/calendario.js, js/colores.js, js/semanas.js, supabase/fase25-marcas-importar.sql,
+ pruebas/t24.py, t25.py, fake-supabase.js y ejemplo_carga_2027.csv (solo para las pruebas; no se publican).
