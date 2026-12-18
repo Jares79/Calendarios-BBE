@@ -112,9 +112,29 @@ function rangoCalendario(hoyISO) {
     return { desde, hasta };
 }
 
+// Colores de fondo por defecto de cada turno (los de :root en css/styles.css, tema claro). Una prueba
+// (pruebas/ics-test.js) comprueba que siguen iguales a los de la hoja de estilos.
+// CT2, CT3 y CT4 siguen a CT1 mientras la persona no les haya asignado uno propio, como en la app.
+const COLORES_POR_DEFECTO = {
+    M: "#f7c948", T: "#ee8a3c", N: "#2a2f72", F: "#e3e9f0", P: "#4f6b86", I: "#b7d3e6", S: "#0e9fb3",
+    V: "#2e9e5b", E: "#a6e3bb", J: "#9b2f78", LD: "#fff3a6", B: "#f08ca4",
+    D: "#c0392b", CTD: "#6d4c9f", CT1: "#1f7a8c", CT2: "#1f7a8c", CT3: "#1f7a8c", CT4: "#1f7a8c", CTY: "#5c6b73",
+    Xct: "#2f6fb5", Yct: "#1b4a80", Xcp: "#3d9a58", Ycp: "#26703d", Xjt: "#d9822b", Yjt: "#a85a14"
+};
+const COLOR_VALIDO = /^#[0-9a-fA-F]{6}$/;
+
+// Color de un turno: el que esa persona tiene guardado en la app, o el de por defecto. null si el turno no tiene color.
+function colorDeTurno(codigo, personalizados) {
+    const propios = personalizados && typeof personalizados === "object" ? personalizados : {};
+    const valido = (c) => (typeof c === "string" && COLOR_VALIDO.test(c) ? c.toLowerCase() : null);
+    let color = valido(propios[codigo]);
+    if (!color && /^CT[234]$/.test(codigo)) color = valido(propios.CT1);   // siguen a CT1 hasta que tengan color propio
+    return color || (COLORES_POR_DEFECTO[codigo] || null);
+}
+
 // dias: [{ fecha: "AAAA-MM-DD", codigo: "M", texto: "Mañana" }]
 // horarios: Map código -> { nombre, inicio: "HH:MM" | null, fin: "HH:MM" | null, incluir }
-// opciones: { empleadoId, nombreCalendario, tz, dominioUid, ahora }
+// opciones: { empleadoId, nombreCalendario, tz, dominioUid, ahora, colores (los de la persona: código -> #rrggbb) }
 function construirICS(dias, horarios, opciones) {
     const o = opciones || {};
     const tz = o.tz && zonaValida(o.tz) ? o.tz : TZ_POR_DEFECTO;
@@ -160,10 +180,12 @@ function construirICS(dias, horarios, opciones) {
         }
         lineas.push("SUMMARY:" + escapar(resumen));
         lineas.push("CATEGORIES:" + escapar(dia.codigo));
+        const color = colorDeTurno(dia.codigo, o.colores);
+        if (color) lineas.push("X-TURNO-COLOR:" + color);
         lineas.push("END:VEVENT");
     }
     lineas.push("END:VCALENDAR");
     return lineas.map(plegar).join(CRLF) + CRLF;
 }
 
-module.exports = { construirICS, rangoCalendario, hoyEn, zonaValida, escapar, plegar, sumarMeses, TZ_POR_DEFECTO };
+module.exports = { construirICS, colorDeTurno, COLORES_POR_DEFECTO, rangoCalendario, hoyEn, zonaValida, escapar, plegar, sumarMeses, TZ_POR_DEFECTO };
