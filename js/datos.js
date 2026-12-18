@@ -104,6 +104,7 @@ async function leerMaestros() {
                     marcas: Array.isArray(e.marcas) ? e.marcas : [],
                     verHoras: e.ver_horas === true,
                     turnosLibres: e.turnos_libres === true,   // jornada partida: puede poner M, T, N y S a mano
+                    icsActivo: e.ics_activo === true,         // puede compartir sus turnos con un enlace de calendario (fase 30)
                     verCalendarioDe: e.ver_calendario_de || null,
                     anualVer: Array.isArray(e.anual_ver) ? e.anual_ver : []
                 }))

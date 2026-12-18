@@ -57,6 +57,8 @@ with sync_playwright() as p:
     pg.evaluate("verNovedades()"); pg.wait_for_selector('.tarjeta-novedad'); pg.wait_for_timeout(1500)
     comprobar('la nota se ve como nueva', pg.locator('.tarjeta-novedad.nueva').count()==1 and 'Nueva' in pg.locator('.etiqueta-nueva').inner_text())
     comprobar('no hay formulario ni Editar/Borrar', pg.locator('.formulario-novedad').count()==0 and pg.locator('.tarjeta-novedad-acciones').count()==0)
+    try: pg.wait_for_function("document.getElementById('puntoNovedades').style.display === 'none'", timeout=10000)
+    except Exception: pass
     comprobar('al abrirla desaparece el punto rojo', not punto_menu(pg) and punto_cab(pg)==0)
     dby=pg.evaluate("window.__db"); comprobar('sin errores de JavaScript', not errs, str(errs)); b.close()
     b,pg,errs=nueva(p,CO1,dby); pg.wait_for_timeout(500)

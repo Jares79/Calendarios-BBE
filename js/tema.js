@@ -69,6 +69,8 @@ function verAjustes() {
     const bloqueGoogle = el("div", { class: "ajustes-google" });
     // Avisos (notificaciones push) con su interruptor
     const bloquePush = el("div", { class: "ajustes-push" });
+    // Compartir mis turnos con un enlace de calendario (solo si el administrador se lo ha activado)
+    const bloqueIcs = el("div", { class: "ajustes-ics" });
 
     reemplazarHijos(contenedor,
         el("div", { class: "resultado-cabecera" },
@@ -82,6 +84,7 @@ function verAjustes() {
         bloquePareja,
         bloqueGoogle,
         bloquePush,
+        bloqueIcs,
         el("h3", { class: "grupo-titulo", text: "Información legal" }),
         el("p", { class: "ajustes-legal" },
             el("a", { href: "privacidad.html", target: "_blank", rel: "noopener", text: "Política de privacidad" }),
@@ -92,4 +95,5 @@ function verAjustes() {
     if (typeof pintarParejaAjustes === "function") pintarParejaAjustes(bloquePareja);
     if (typeof pintarGoogleAjustes === "function") pintarGoogleAjustes(bloqueGoogle);
     if (typeof pintarPushAjustes === "function") pintarPushAjustes(bloquePush);
+    if (typeof pintarIcsAjustes === "function") pintarIcsAjustes(bloqueIcs);
 }

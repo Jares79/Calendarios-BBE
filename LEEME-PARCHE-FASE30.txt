@@ -1,0 +1,18 @@
+PARCHE FASE 30 · Compartir mis turnos con un enlace de calendario (ICS)
+
+ORDEN (leer ICS-CONFIGURAR.md, está todo explicado):
+  1) Supabase > SQL Editor: ejecutar supabase/fase30-ics.sql  (antes de subir nada)
+  2) Vercel > Settings > Environment Variables: SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (Production y Preview)
+  3) Subir los archivos a GitHub (develop primero, luego main), respetando carpetas. Hay carpeta nueva: api/ y archivo nuevo: vercel.json
+  4) Volver a desplegar en Vercel (Redeploy) para que lea las variables
+  5) Probar: https://<tu-dominio>/api/ics/prueba.ics  -> tiene que salir «No encontrado»
+
+Archivos:
+  NUEVOS   api/ics/[token].js · api/_lib/ics.js · api/_lib/turnos-servidor.js · vercel.json · js/ics.js
+           supabase/fase30-ics.sql · supabase/fase30-deshacer.sql · ICS-CONFIGURAR.md
+           pruebas/ics-test.js · pruebas/t30.py
+  CAMBIADOS sw.js (bbe-v41) · index.html · css/styles.css · js/admin.js · js/datos.js · js/tema.js
+           supabase/schema-comprobar.sql · supabase/schema-exportar.sql · supabase/LEEME-orden.md · pruebas/fake-supabase.js
+
+OJO: index.html es el tuyo con la etiqueta google-site-verification (se ha conservado).
+No hay ningún nombre, correo ni dominio fijo en el código: el dominio sale de la dirección de la web y lo demás se configura.
