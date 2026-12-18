@@ -117,14 +117,16 @@ async function manejar(req, res) {
     const rango = (campo) => `${campo}=gte.${desde}&${campo}=lte.${hasta}`;
 
     const opcional = (promesa) => promesa.catch(() => []);   // tablas que quizá aún no existan: se sigue sin ellas
-    const [empleados, colectivos, festivosFilas, intensivasFilas, horariosFilas, semanasFilas, marcasFilas] = await Promise.all([
+    const [empleados, colectivos, festivosFilas, intensivasFilas, horariosFilas, semanasFilas, marcasFilas, perfilesFilas] = await Promise.all([
         pedir(`empleados?select=*&id=eq.${id}&limit=1`),
         pedirTodo("colectivos?select=*&order=orden"),
         pedirTodo(`festivos?select=fecha,nombre&${rango("fecha")}&order=fecha`),
         pedirTodo(`intensivas?select=id,desde,hasta,nota&hasta=gte.${desde}&desde=lte.${hasta}&order=desde`),
         opcional(pedirTodo("ics_horarios?select=*")),
         opcional(pedirTodo(`semanas_especiales?select=empleado_id,semana,codigo&empleado_id=eq.${id}&semana=gte.${lunesDe(desde)}&semana=lte.${hasta}&order=semana`)),
-        opcional(pedirTodo(`marcas_dia?select=empleado_id,fecha,codigo&empleado_id=eq.${id}&${rango("fecha")}&order=fecha`))
+        opcional(pedirTodo(`marcas_dia?select=empleado_id,fecha,codigo&empleado_id=eq.${id}&${rango("fecha")}&order=fecha`)),
+        // Colores que la persona ha elegido para sus turnos (si no se pueden leer, salen los de por defecto)
+        opcional(pedirTodo(`perfiles?select=rol,colores&empleado_id=eq.${id}`))
     ]);
 
     const e = empleados[0];
@@ -158,8 +160,11 @@ async function manejar(req, res) {
         incluir: h.incluir !== false
     }]));
 
+    // Vale el perfil de la propia persona, no el de la cuenta de familiar que pueda tener
+    const perfilPropio = perfilesFilas.find(p => p.rol !== "familiar");
     const ics = construirICS(dias, horarios, {
         empleadoId: e.id,
+        colores: perfilPropio && perfilPropio.colores,
         nombreCalendario: process.env.ICS_NOMBRE_CALENDARIO || "Mis turnos",
         tz,
         dominioUid: process.env.ICS_DOMINIO_UID || "turnos.invalid"
