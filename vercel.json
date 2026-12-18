@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/ics/*.js": {
+      "maxDuration": 15,
+      "includeFiles": "js/{datos,turnos}.js"
+    }
+  }
+}

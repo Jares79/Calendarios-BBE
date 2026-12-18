@@ -7,7 +7,7 @@
 // si no hay red, lo último guardado. Para forzar que todos descarguen de nuevo los
 // archivos, cambia el número de VERSION.
 
-const VERSION = "bbe-v40";
+const VERSION = "bbe-v41";
 
 const ARCHIVOS = [
     "./",
@@ -28,6 +28,7 @@ const ARCHIVOS = [
     "js/tema.js",
     "js/cambios.js",
     "js/novedades.js",
+    "js/ics.js",
     "js/compartir.js",
     "js/horas.js",
     "js/admin.js",
@@ -63,7 +64,10 @@ self.addEventListener("fetch", (evento) => {
     if (peticion.method !== "GET") return;
 
     // Solo archivos de esta misma web; Supabase, tipografías y librerías van directas a la red
-    if (new URL(peticion.url).origin !== self.location.origin) return;
+    const direccion = new URL(peticion.url);
+    if (direccion.origin !== self.location.origin) return;
+    // Las rutas del servidor (/api/...: p. ej. el calendario privado .ics) van siempre directas a la red y nunca se guardan
+    if (direccion.pathname.startsWith("/api/")) return;
 
     evento.respondWith(
         fetch(peticion)

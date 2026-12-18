@@ -37,6 +37,7 @@
     let desc=false, lim=null, op='select', filters=[], orders=[], rng=null, payload=null, opts={}, sel=false, uno=false;
     const run = () => {
       let rows = db[table];
+      if (table==='ics_enlaces' && rows) rows = rows.filter(r => r.empleado_id===U.empleadoId);   // RLS: solo el dueño
       if (!rows) return { data:null, error:{ message:'relation does not exist' } };
       const match = r => filters.every(([k,f,v]) => ops[f](r[k], v));
       if (op==='upsert') {
@@ -97,6 +98,31 @@
       }
       if (name==='marcar_novedades_vistas') { if (!db.novedades_lectura) return { data:null, error:{ message:'function does not exist' } }; db.novedades_lectura = [{ user_id:'u1', visto_hasta:new Date(Date.now()+60000).toISOString() }]; return { data:{ ok:true }, error:null }; }
       const no = (m) => ({ data:{ ok:false, motivo:m }, error:null });
+      if (name==='ics_generar' || name==='ics_desactivar') {   // fase 30
+        if (!db.ics_enlaces) return { data:null, error:{ code:'PGRST202', message:'Could not find the function' } };
+        if (!['empleado','supervisor'].includes(U.rol)) return no('no_autorizado');
+        const yo = db.empleados.find(e => e.id===me);
+        window.__writes.push(['rpc', name]);
+        if (name==='ics_desactivar') { db.ics_enlaces.forEach(r => { if (r.empleado_id===me) r.activo = false; }); return ok(); }
+        if (!yo || !yo.ics_activo) return no('no_habilitado');
+        let t = ''; const h = '0123456789abcdef'; for (let i=0;i<64;i++) t += h[Math.floor(Math.random()*16)];
+        const f = db.ics_enlaces.find(r => r.empleado_id===me);
+        if (f) Object.assign(f, { token:t, activo:true }); else db.ics_enlaces.push({ empleado_id:me, token:t, activo:true, creado_en:new Date().toISOString() });
+        return ok({ token:t });
+      }
+      if (name==='admin_guardar_ics_activo') {
+        if (U.rol!=='administrador') return no('no_autorizado');
+        const e = db.empleados.find(x => x.id===a.p_empleado); if (!e) return no('no_encontrado');
+        e.ics_activo = a.p_activo; if (!a.p_activo && db.ics_enlaces) db.ics_enlaces.forEach(r => { if (r.empleado_id===e.id) r.activo = false; });
+        window.__writes.push(['rpc', name]); return ok();
+      }
+      if (name==='admin_guardar_ics_horarios') {
+        if (U.rol!=='administrador') return no('no_autorizado');
+        if (!db.ics_horarios) return { data:null, error:{ code:'PGRST202', message:'Could not find the function' } };
+        for (const f of a.p_filas) { if (!f.inicio !== !f.fin) return no('horas_incompletas'); }
+        db.ics_horarios = a.p_filas.filter(f => f.nombre || f.inicio || !f.incluir).map(f => ({ codigo:f.codigo, nombre:f.nombre, inicio:f.inicio ? f.inicio+':00' : null, fin:f.fin ? f.fin+':00' : null, incluir:f.incluir }));
+        window.__writes.push(['rpc', name]); return ok();
+      }
       if (name==='mi_perfil') return { data:{ iniciales:U.iniciales, nombre:'Usuario', rol:U.rol, empleadoId:U.empleadoId, empleadoNombre:'X', debeCambiarPin:false, colores:{} }, error:null };
       window.__writes.push(['rpc', name]);
       if (name.startsWith('guardar_pareja') || name==='borrar_pareja_turno') {   // fase 21

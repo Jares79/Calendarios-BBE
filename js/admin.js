@@ -467,6 +467,11 @@ function mostrarFormularioEmpleado(emp) {
     selectColectivo.addEventListener("change", actualizarTurnosLibres);
     actualizarTurnosLibres();
 
+    // Compartir sus turnos con un enlace de calendario (ICS): se activa persona a persona
+    const checkIcs = el("input", { type: "checkbox", checked: emp ? emp.icsActivo : false });
+    const filaIcs = el("label", { class: "admin-campo admin-check" }, checkIcs,
+        el("span", { text: "Dejarle compartir sus turnos con un enlace de calendario (para suscribirse desde Google, Apple u otras aplicaciones)" }));
+
     // Calendario anual: grupos completos o subgrupos sueltos que puede ver (además de su propio colectivo)
     const anualInicial = emp ? emp.anualVer : [];
     const cajasAnual = [];   // { token, tipo: "grupo" | "sub", caja, hijos: [], colectivo }
@@ -521,6 +526,7 @@ function mostrarFormularioEmpleado(emp) {
         esNuevo ? null : el("label", { class: "admin-campo admin-check" }, checkActivo, el("span", { text: "Activo (si lo desmarcas, no sale en calendarios y no puede entrar)" })),
         esNuevo ? null : filaVerHoras,
         esNuevo ? null : filaTurnosLibres,
+        esNuevo ? null : filaIcs,
         esNuevo ? null : bloqueAnual,
         error,
         el("div", { class: "admin-acciones" },
@@ -594,6 +600,17 @@ function mostrarFormularioEmpleado(emp) {
                 console.error(rt.error || rt.data);
                 await recargarGestionAdmin();
                 mostrarAviso("Los cambios se guardaron, pero no se pudo cambiar lo de los turnos libres (falta ejecutar el script de la fase 22 en Supabase).", true);
+                return;
+            }
+        }
+
+        // Enlace de calendario (ICS): se guarda aparte
+        if (!esNuevo && checkIcs.checked !== emp.icsActivo) {
+            const ri = await supabaseClient.rpc("admin_guardar_ics_activo", { p_empleado: emp.id, p_activo: checkIcs.checked });
+            if (ri.error || !ri.data || !ri.data.ok) {
+                console.error(ri.error || ri.data);
+                await recargarGestionAdmin();
+                mostrarAviso("Los cambios se guardaron, pero no se pudo cambiar lo del enlace de calendario (falta ejecutar el script de la fase 30 en Supabase).", true);
                 return;
             }
         }
