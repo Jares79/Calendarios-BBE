@@ -105,11 +105,11 @@ function sumarMeses(fechaISO, n) {
     return new Date(Date.UTC(a, m - 1 + n, Math.min(d, ultimo))).toISOString().slice(0, 10);
 }
 
-// Rango del calendario: desde el día 1 del mes de hace 3 meses hasta hoy + 12 meses
+// Rango del calendario: tres años naturales completos, del 1 de enero del año pasado
+// al 31 de diciembre del año que viene (el 1 de enero se desplaza solo)
 function rangoCalendario(hoyISO) {
-    const desde = sumarMeses(hoyISO, -3).slice(0, 8) + "01";
-    const hasta = sumarMeses(hoyISO, 12);
-    return { desde, hasta };
+    const anio = Number(hoyISO.slice(0, 4));
+    return { desde: `${anio - 1}-01-01`, hasta: `${anio + 1}-12-31` };
 }
 
 // Colores de fondo por defecto de cada turno (los de :root en css/styles.css, tema claro). Una prueba

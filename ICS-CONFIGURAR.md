@@ -6,7 +6,7 @@ Cada persona a la que el administrador se lo active puede crear en **Ajustes →
 Cómo funciona: el calendario lo monta una función de servidor de Vercel (`api/ics/[token].js`). Lee los datos de Supabase
 con la clave de servicio y calcula los turnos con **el mismo código que usa la app** (`js/datos.js` y `js/turnos.js`), así que
 salen los cambios con compañeros, vacaciones, festivos, intensivas y ediciones a mano igual que en pantalla. Solo se publica el
-nombre del turno de cada día (sin notas ni con quién se cambió). Rango: desde 3 meses atrás hasta 12 meses adelante.
+nombre del turno de cada día (sin notas ni con quién se cambió). Rango: tres años naturales completos, del 1 de enero del año pasado al 31 de diciembre del año que viene.
 
 ## Puesta en marcha (una sola vez)
 

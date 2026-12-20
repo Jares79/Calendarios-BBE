@@ -122,11 +122,15 @@ const t = async (nombre, fn) => { try { await fn(); console.log("  OK   " + nomb
     const { desde, hasta } = rangoCalendario(hoy);
     const fechas = eventos.map(e => (e["DTSTART;TZID=Europe/Madrid"] || e["DTSTART;VALUE=DATE"]).slice(0, 8));
     const iso = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
-    await t("el rango va de hace 3 meses a 12 meses adelante", () => {
+    await t("el rango va del 1 de enero del año pasado al 31 de diciembre del año que viene", () => {
+        const anio = Number(hoy.slice(0, 4));
+        assert.strictEqual(desde, `${anio - 1}-01-01`);
+        assert.strictEqual(hasta, `${anio + 1}-12-31`);
         assert.ok(iso(fechas[0]) >= desde && iso(fechas[fechas.length - 1]) <= sumar(hasta, 1));
         assert.ok(iso(fechas[0]) <= sumar(desde, 3), "primer evento " + fechas[0]);
         assert.ok(iso(fechas[fechas.length - 1]) >= sumar(hasta, -3));
-        assert.ok(desde <= sumarMeses(hoy, -3) && sumarMeses(hoy, -3).slice(0, 7) === desde.slice(0, 7));
+        const r1 = rangoCalendario("2026-01-01"), r2 = rangoCalendario("2026-12-31");
+        assert.deepStrictEqual([r1.desde, r1.hasta, r2.desde, r2.hasta], ["2025-01-01", "2027-12-31", "2025-01-01", "2027-12-31"]);
     });
 
     // Turno real de cada día: ciclo + cambios manuales; coherente con el patrón
