@@ -314,6 +314,9 @@ input, select, textarea {
     flex: none;
 }
 .logoCabecera { height: 34px; display: block; }
+/* Icono de la app (sin el recuadro blanco que llevaba el logo anterior) */
+.marca-icono { background: none; box-shadow: none; border-radius: 0; padding: 0; }
+.marca-icono .logoCabecera { height: 40px; width: 40px; }
 
 .marca h1 {
     font-size: 1.6rem;
@@ -900,6 +903,8 @@ body.vista-resultado #leyenda { display: none; }
 
 .acceso-logo { display: inline-grid; padding: 6px 14px; }
 .acceso-logo .logoCabecera { height: 46px; }
+.marca-icono.acceso-logo { padding: 0; }
+.marca-icono.acceso-logo .logoCabecera { height: 76px; width: 76px; }
 
 .acceso-ritmo { display: flex; justify-content: center; gap: 6px; margin: 16px 0 14px; }
 .acceso-ritmo span {
@@ -983,6 +988,9 @@ body.vista-resultado #leyenda { display: none; }
     .marca h1 { font-size: clamp(1.05rem, 5.2vw, 1.3rem); }
     .logoCabecera { height: 28px; }
     .marca-logo { padding: 3px 6px; }
+    .marca-icono { padding: 0; }
+    .marca-icono .logoCabecera { height: 34px; width: 34px; }
+    .marca-icono.acceso-logo .logoCabecera { height: 76px; width: 76px; }
     .marca { gap: 8px; }
     button.cerrarSesion span { display: none; }
     button.cerrarSesion { padding: 8px; }
