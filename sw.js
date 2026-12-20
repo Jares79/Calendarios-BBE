@@ -7,7 +7,7 @@
 // si no hay red, lo último guardado. Para forzar que todos descarguen de nuevo los
 // archivos, cambia el número de VERSION.
 
-const VERSION = "bbe-v41";
+const VERSION = "bbe-v42";
 
 const ARCHIVOS = [
     "./",
@@ -40,6 +40,7 @@ const ARCHIVOS = [
     "js/app.js",
     "manifest.webmanifest",
     "img/LOGO_BBE_SOLO.png",
+    "img/logo-app.png",
     "img/favicon.ico"
 ];
 

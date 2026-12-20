@@ -9,7 +9,7 @@ function pantallaAcceso(contenido) {
     document.body.innerHTML = `
         <div class="pantalla-acceso">
             <div class="tarjeta-acceso">
-                <span class="marca-logo acceso-logo"><img src="img/LOGO_BBE_SOLO.png" class="logoCabecera" alt="BBE"></span>
+                <span class="marca-logo marca-icono acceso-logo"><img src="img/logo-app.png" class="logoCabecera" alt="Calendario BBE" width="76" height="76"></span>
                 ${contenido}
             </div>
         </div>`;
