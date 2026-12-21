@@ -338,8 +338,9 @@ async function verMarcasAdmin() {
 
     reemplazarHijos(contenedor,
         el("div", { class: "resultado-cabecera" },
-            el("h2", { text: "Disponibilidades y CT" }),
-            el("button", { type: "button", class: "btn-secundario", text: "Volver", onclick: verGestionAdmin })),
+            el("h2", { text: "Administración" }),
+            el("button", { type: "button", class: "btn-secundario", text: "Volver", onclick: cerrarVistaResultado })),
+        pestanasAdmin("marcas"),
         el("p", { class: "admin-nota", text: "Marca qué puede hacer cada persona: D (disponible), las semanas de correturno CTD, CT1, CT2, CT3, CT4 y CTY, y las semanas X / Y del turno múltiple (Xct, Yct de Control; Xcp, Ycp de Campo; Xjt, Yjt de Jefes de Turno). La carga del cuadrante activa sola las que usa cada persona. Solo a quien tenga alguna marcada se le parte la celda en dos mitades y se le ofrecen esas marcas al editar su calendario. Con «Ver a:» eliges a una persona para que, en el mes de esta, la mitad de arriba muestre el turno de la otra (o su D) y la de abajo el suyo; es incompatible con las marcas y está apagado por defecto. Cada persona tiene su propio botón Guardar." }),
         grupos);
 }
