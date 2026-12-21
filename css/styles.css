@@ -1909,3 +1909,37 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
     .ics-fila { grid-template-columns: 38px auto minmax(140px, 1fr) auto auto; }
     .ics-fila > input[type="text"] { grid-column: auto; }
 }
+
+/* --- Administración: pestañas y lista compacta de empleados --- */
+.admin-pestanas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 14px; padding: 4px; background: var(--superficie-2); border-radius: 14px; }
+.admin-pestana { background: transparent; color: var(--tinta); border: 0; border-radius: 10px; padding: 8px 6px; font-size: 0.82rem; font-weight: 600; line-height: 1.2; box-shadow: none; }
+.admin-pestana.activa { background: var(--superficie); color: var(--tinta); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+.admin-lista-compacta { display: flex; flex-direction: column; margin: 4px 0 8px; }
+.admin-fila-compacta {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ini nombre flecha" "ini etiquetas flecha";
+    align-items: center; column-gap: 10px; row-gap: 2px; width: 100%; text-align: left;
+    background: transparent; color: var(--tinta); border: 0; border-bottom: 1px solid var(--linea); border-radius: 0;
+    padding: 9px 2px; box-shadow: none; font-weight: 400;
+}
+.admin-lista-compacta .admin-fila-compacta:last-child { border-bottom: 0; }
+.admin-fila-compacta:hover, .admin-fila-compacta:focus-visible { background: var(--superficie-2); }
+.admin-fc-ini { grid-area: ini; min-width: 3.2em; padding: 4px 6px; border-radius: 8px; background: var(--superficie-2); font-weight: 700; font-size: 0.78rem; text-align: center; }
+.admin-fc-nombre { grid-area: nombre; font-weight: 600; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-fc-etiquetas { grid-area: etiquetas; display: flex; flex-wrap: wrap; gap: 4px; }
+.admin-fc-flecha { grid-area: flecha; font-size: 1.3rem; color: var(--tinta-suave); }
+.admin-etiqueta { font-size: 0.68rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
+.admin-etiqueta.aviso { background: #fde8c8; color: #8a4b00; }
+.admin-etiqueta.info { background: #dde8f7; color: #1f4f8a; }
+.admin-etiqueta.baja { background: #ececec; color: #555; }
+.admin-ficha-detalle { margin: 0 0 12px; padding-left: 18px; font-size: 0.88rem; color: var(--tinta-suave); }
+.admin-ficha-acciones button { text-align: center; }
+.admin-ciclo-texto { width: 100%; min-height: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.04em; }
+.admin-grupos-ciclos .admin-ciclo { margin: 6px 0 10px; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) .admin-etiqueta.aviso { background: #4a3210; color: #ffcf8a; }
+    :root:not([data-tema="claro"]) .admin-etiqueta.info { background: #1d3150; color: #a9c8f2; }
+    :root:not([data-tema="claro"]) .admin-etiqueta.baja { background: #333; color: #bbb; }
+}
+:root[data-tema="oscuro"] .admin-etiqueta.aviso { background: #4a3210; color: #ffcf8a; }
+:root[data-tema="oscuro"] .admin-etiqueta.info { background: #1d3150; color: #a9c8f2; }
+:root[data-tema="oscuro"] .admin-etiqueta.baja { background: #333; color: #bbb; }

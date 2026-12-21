@@ -24,7 +24,7 @@ function prepararPanelAdmin() {
 async function cargarAccesos() {
     const { data, error } = await supabaseClient
         .from("perfiles")
-        .select("id, iniciales, rol, empleado_id, activo");
+        .select("id, iniciales, rol, empleado_id, activo, debe_cambiar_pin");
     if (error) {
         console.error("Error al cargar accesos:", error);
         adminAccesos = [];
@@ -63,15 +63,45 @@ async function verGestionAdmin() {
 // Colectivos que el administrador tiene desplegados en el listado de empleados
 const gruposAbiertos = new Set();
 
+// Pestaña abierta en el menú de administración: "empleados" o "grupos" (Disponibilidades y CT es otra pantalla)
+let pestanaAdmin = "empleados";
+
+function pestanasAdmin(activa) {
+    const pestana = (codigo, texto, accion) => el("button", {
+        type: "button", role: "tab", class: "admin-pestana" + (codigo === activa ? " activa" : ""),
+        "aria-selected": codigo === activa ? "true" : "false", text: texto, onclick: accion
+    });
+    return el("div", { class: "admin-pestanas", role: "tablist", "aria-label": "Secciones de administración" },
+        pestana("empleados", "👥 Empleados", () => irPestanaAdmin("empleados")),
+        pestana("grupos", "⚙️ Grupos y ciclos", () => irPestanaAdmin("grupos")),
+        pestana("marcas", "🏷️ Disponibilidades y CT", verMarcasAdmin));
+}
+
+function irPestanaAdmin(codigo) {
+    pestanaAdmin = codigo;
+    // Desde Empleados o Grupos se repinta sin volver a leer; desde Disponibilidades se recarga la pantalla
+    if (document.getElementById("adminFormulario") || document.querySelector(".admin-grupos-ciclos")) {
+        pintarGestionAdmin();
+        window.scrollTo(0, 0);
+    } else {
+        verGestionAdmin();
+    }
+}
+
 function pintarGestionAdmin() {
     const contenedor = document.getElementById("resultado");
 
     adminAviso = el("div", { id: "adminAviso", class: "admin-aviso", style: "display:none;" });
 
     const cabecera = el("div", { class: "resultado-cabecera" },
-        el("h2", { text: "Empleados y accesos" }),
+        el("h2", { text: "Administración" }),
         el("button", { type: "button", class: "btn-secundario", text: "Volver", onclick: cerrarVistaResultado })
     );
+
+    if (pestanaAdmin === "grupos") {
+        reemplazarHijos(contenedor, cabecera, pestanasAdmin("grupos"), adminAviso, seccionGruposCiclos());
+        return;
+    }
 
     const formulario = el("div", { id: "adminFormulario" });
     const botonNuevo = el("button", {
@@ -79,28 +109,16 @@ function pintarGestionAdmin() {
         onclick: () => mostrarFormularioEmpleado(null)
     });
 
-    // Dos categorías (personal a turnos y jornada partida) y, dentro, un desplegable por subgrupo.
-    // Cerrados al entrar; se recuerda cuáles has abierto mientras trabajas.
+    // Dos categorías (personal a turnos y jornada partida) y, dentro, un desplegable por colectivo o subgrupo
+    // con una línea por persona. Cerrados al entrar; se recuerda cuáles has abierto mientras trabajas.
     const listas = GRUPOS.map(g => {
         const hijos = colectivos.filter(c => grupoDeColectivo(c) === g.codigo);
         const total = hijos.reduce((n, c) => n + c.empleados.filter(e => e.activo).length, 0);
-        const contenido = [];
-        if (g.codigo === "jornada") contenido.push(formularioNuevoSubgrupo());
-        if (g.codigo === "turnos") contenido.push(formularioNuevoTurnoMultiple());
-        hijos.forEach(c => contenido.push(desplegableSubgrupo(c)));
-        return desplegableAdmin("g:" + g.codigo, `${g.icono} ${g.nombre}`, String(total), "admin-grupo admin-desplegable", contenido);
+        return desplegableAdmin("g:" + g.codigo, `${g.icono} ${g.nombre}`, String(total), "admin-grupo admin-desplegable",
+            hijos.map(desplegableEmpleados));
     });
 
-    const botonMarcas = el("button", {
-        class: "admin-nuevo btn-secundario", text: "🏷️ Disponibilidades y CT",
-        onclick: verMarcasAdmin
-    });
-
-    contenedor.replaceChildren(
-        cabecera, adminAviso, botonNuevo, botonMarcas, formulario, ...listas,
-        el("hr", { class: "separador" }),
-        seccionCiclos()
-    );
+    reemplazarHijos(contenedor, cabecera, pestanasAdmin("empleados"), adminAviso, botonNuevo, formulario, ...listas);
 }
 
 // <details> recordando si está abierto
@@ -116,10 +134,23 @@ function desplegableAdmin(clave, titulo, cuantos, clases, contenido) {
     return detalles;
 }
 
-function desplegableSubgrupo(c) {
+function textoCuantos(c) {
     const activos = c.empleados.filter(e => e.activo).length;
-    const contenido = [];
+    return c.empleados.length === activos ? `${activos}` : `${activos} de ${c.empleados.length}`;
+}
 
+// Pestaña Empleados: solo las personas del colectivo, una línea cada una
+function desplegableEmpleados(c) {
+    const contenido = c.empleados.length
+        ? el("div", { class: "admin-lista-compacta" }, c.empleados.map(emp => filaEmpleado(emp, c)))
+        : el("p", { class: "admin-nota", text: "Sin empleados." });
+    return desplegableAdmin("c:" + c.codigo, `${c.icono} ${c.nombre}`, textoCuantos(c),
+        "admin-subdesplegable admin-desplegable", [contenido]);
+}
+
+// Pestaña Grupos y ciclos: ciclo, solapes, abreviatura, borrador, a quién sirve, renombrar y borrar
+function desplegableConfig(c) {
+    const contenido = [filaCiclo(c)];
     // Colectivos de turnos: cuántos solapes al año tiene cada persona (0 = no se muestran en su resumen)
     if (c.tipo === "turnos") contenido.push(filaSolapes(c), filaAbreviatura(c));
     // Turno múltiple: a qué colectivos de turnos sirve, renombrar y borrar
@@ -128,14 +159,20 @@ function desplegableSubgrupo(c) {
     if (c.tipo === "otro" && c.codigo !== "jornada") contenido.push(filaGestionSubgrupo(c));
     // El colectivo base de jornada partida se puede renombrar, pero no borrar
     if (c.codigo === "jornada") contenido.push(filaGestionSubgrupo(c, false));
-
-    contenido.push(c.empleados.length
-        ? c.empleados.map(emp => filaEmpleado(emp, c))
-        : el("p", { class: "admin-nota", text: "Sin empleados." }));
-
-    return desplegableAdmin("c:" + c.codigo, `${c.icono} ${c.nombre}`,
-        c.empleados.length === activos ? `${activos}` : `${activos} de ${c.empleados.length}`,
+    return desplegableAdmin("cc:" + c.codigo, `${c.icono} ${c.nombre}`, textoCuantos(c),
         "admin-subdesplegable admin-desplegable", contenido);
+}
+
+function seccionGruposCiclos() {
+    return el("div", { class: "admin-grupos-ciclos" },
+        el("p", { class: "admin-nota", text: "Abre un colectivo para cambiar su ciclo y sus ajustes. En el ciclo, cada letra es un día (M, T, N, F, P, I, S), separadas por espacios. V, E, J y LD no van en el ciclo: se ponen a mano. Al terminar el ciclo vuelve a empezar y cada empleado lo recorre desde su día de inicio. Cambiarlo modifica los calendarios de todo el colectivo." }),
+        GRUPOS.map(g => {
+            const hijos = colectivos.filter(c => grupoDeColectivo(c) === g.codigo);
+            const contenido = hijos.map(desplegableConfig);
+            if (g.codigo === "jornada") contenido.push(formularioNuevoSubgrupo());
+            if (g.codigo === "turnos") contenido.push(formularioNuevoTurnoMultiple());
+            return desplegableAdmin("gg:" + g.codigo, `${g.icono} ${g.nombre}`, String(hijos.length), "admin-grupo admin-desplegable", contenido);
+        }));
 }
 
 function filaSolapes(c) {
@@ -182,7 +219,7 @@ function formularioNuevoTurnoMultiple() {
         if (!sirve.length) { mostrarAviso("Elige al menos un colectivo de turnos al que sirva.", true); return; }
         await llamarSubgrupo("admin_crear_turno_multiple", { p_nombre: input.value, p_sirve: sirve },
             `«${input.value.trim()}» creado. Ya puedes asignarle empleados.`,
-            (datos) => { gruposAbiertos.add("g:turnos"); if (datos.codigo) gruposAbiertos.add("c:" + datos.codigo); });
+            (datos) => { gruposAbiertos.add("gg:turnos"); if (datos.codigo) gruposAbiertos.add("cc:" + datos.codigo); });
     });
     return form;
 }
@@ -274,7 +311,7 @@ function formularioNuevoSubgrupo() {
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
         await llamarSubgrupo("admin_crear_subgrupo", { p_nombre: input.value }, `Subgrupo «${input.value.trim()}» creado. Ya puedes asignarle empleados.`,
-            (datos) => { gruposAbiertos.add("g:jornada"); if (datos.codigo) gruposAbiertos.add("c:" + datos.codigo); });
+            (datos) => { gruposAbiertos.add("gg:jornada"); if (datos.codigo) gruposAbiertos.add("cc:" + datos.codigo); });
     });
     return form;
 }
@@ -298,35 +335,67 @@ function filaGestionSubgrupo(c, puedeBorrar = true) {
     return el("div", { class: "admin-acciones" }, botones);
 }
 
+const NOMBRE_ROL = { empleado: "Empleado", supervisor: "Supervisor", administrador: "Administrador", familiar: "Familiar" };
+
+// Una línea por persona: iniciales, nombre y etiquetas de estado. Al tocarla se abre su ficha con las acciones.
 function filaEmpleado(emp, colectivo) {
     const principal = accesoPrincipal(emp.id);
     const familiar = accesoFamiliar(emp.id);
+    const etiquetas = [];
+    if (!emp.activo) etiquetas.push(["De baja", "baja"]);
+    if (!principal) etiquetas.push(["Sin acceso", "aviso"]);
+    else if (principal.debe_cambiar_pin) etiquetas.push(["PIN sin cambiar", "aviso"]);
+    if (principal && principal.rol !== "empleado") etiquetas.push([NOMBRE_ROL[principal.rol] || principal.rol, "info"]);
+    if (familiar) etiquetas.push(["Familiar", "info"]);
 
+    return el("button", {
+        type: "button", class: "admin-fila-compacta" + (emp.activo ? "" : " admin-baja"),
+        "aria-label": `${emp.nombre} (${emp.iniciales}). Abrir sus opciones`,
+        onclick: () => abrirFichaEmpleado(emp)
+    },
+        el("span", { class: "admin-fc-ini", text: emp.iniciales }),
+        el("span", { class: "admin-fc-nombre", text: emp.nombre }),
+        etiquetas.length ? el("span", { class: "admin-fc-etiquetas" },
+            etiquetas.map(([texto, tipo]) => el("span", { class: "admin-etiqueta " + tipo, text: texto }))) : null,
+        el("span", { class: "admin-fc-flecha", "aria-hidden": "true", text: "›" })
+    );
+}
+
+function abrirFichaEmpleado(emp) {
+    const principal = accesoPrincipal(emp.id);
+    const familiar = accesoFamiliar(emp.id);
+    const col = colectivos.find(c => c.codigo === emp.colectivo);
     const detalle = [
+        col ? col.nombre : null,
         `Inicio de ciclo: ${formatearFecha(emp.inicio)}`,
-        principal ? `Rol: ${principal.rol}` : "Sin acceso a la app",
+        principal ? `Rol: ${NOMBRE_ROL[principal.rol] || principal.rol}` : "Sin acceso a la app",
+        principal && principal.debe_cambiar_pin ? "Aún no ha cambiado el PIN provisional" : null,
         familiar ? "Con acceso familiar" : null,
-        emp.activo ? null : "DE BAJA"
-    ].filter(Boolean).join(" · ");
+        emp.activo ? null : "De baja"
+    ].filter(Boolean);
 
-    return el("div", { class: "admin-fila" + (emp.activo ? "" : " admin-baja") },
-        el("div", { class: "admin-fila-datos" },
-            el("strong", { text: emp.nombre }),
-            el("span", { class: "admin-iniciales", text: ` (${emp.iniciales})` }),
-            el("div", { class: "admin-nota", text: detalle })
-        ),
-        el("div", { class: "admin-acciones" },
-            el("button", { text: "✏️ Editar", onclick: () => mostrarFormularioEmpleado(emp) }),
+    // Cada acción cierra la ficha y hace lo mismo que antes hacían los botones de la fila
+    const accion = (texto, fn, clase) => el("button", {
+        type: "button", class: clase || "", text: texto,
+        onclick: () => { cerrarModal(); fn(); }
+    });
+
+    abrirModal(
+        el("h3", { text: `${emp.nombre} (${emp.iniciales})` }),
+        el("ul", { class: "admin-ficha-detalle" }, detalle.map(t => el("li", { text: t }))),
+        el("div", { class: "modal-acciones modal-acciones-columna admin-ficha-acciones" },
+            accion("✏️ Editar datos", () => mostrarFormularioEmpleado(emp)),
             principal
-                ? el("button", { text: "🔑 PIN", onclick: () => resetearPin(principal.iniciales, emp.nombre) })
-                : el("button", { text: "🔓 Dar acceso", onclick: () => crearAcceso(emp.id, "empleado") }),
+                ? accion("🔑 Nuevo PIN provisional", () => resetearPin(principal.iniciales, emp.nombre))
+                : accion("🔓 Dar acceso a la app", () => crearAcceso(emp.id, "empleado")),
             familiar
                 ? [
-                    el("button", { text: "👪 PIN familiar", onclick: () => resetearPin(familiar.iniciales, emp.nombre + " (familiar)") }),
-                    el("button", { class: "btn-peligro", text: "🗑️ Quitar familiar", onclick: () => eliminarFamiliar(emp) })
+                    accion("👪 Nuevo PIN familiar", () => resetearPin(familiar.iniciales, emp.nombre + " (familiar)")),
+                    accion("🗑️ Quitar acceso familiar", () => eliminarFamiliar(emp), "btn-peligro")
                 ]
-                : el("button", { text: "👪 Crear familiar", onclick: () => crearAcceso(emp.id, "familiar") }),
-            el("button", { class: "btn-peligro", text: "🗑️ Eliminar", onclick: () => eliminarEmpleado(emp) })
+                : accion("👪 Crear acceso familiar", () => crearAcceso(emp.id, "familiar")),
+            accion("🗑️ Eliminar empleado", () => eliminarEmpleado(emp), "btn-peligro"),
+            el("button", { type: "button", class: "btn-secundario", text: "Cerrar", onclick: cerrarModal })
         )
     );
 }
@@ -639,50 +708,50 @@ function mostrarFormularioEmpleado(emp) {
 }
 
 // --- Ciclos de turno y solapes por colectivo ---
-function seccionCiclos() {
-    return el("div", { class: "admin-grupo" },
-        el("h3", { text: "🔁 Ciclos de turno y días de solape" }),
-        el("p", { class: "admin-nota", text: "Cada letra es un día del ciclo (M, T, N, F, P, I, S), separadas por espacios. V, E, J y LD no van en el ciclo: se ponen a mano. Al terminar el ciclo vuelve a empezar. Cada empleado lo recorre desde su día de inicio. Cambiarlo modifica los calendarios de todo el colectivo." }),
-        colectivos.map(c => {
-            const texto = el("textarea", { rows: "4", spellcheck: "false", value: c.patron.join(" ") });
-            const solape = el("input", { type: "number", min: "0", max: "366", value: String(c.diasSolape), class: "input-corto" });
-            const msg = el("span", { class: "admin-nota", text: "" });
+// Ciclo de un colectivo. En los de turnos los solapes van en su propia fila; en el resto, aquí mismo.
+function filaCiclo(c) {
+    const texto = el("textarea", { rows: "2", spellcheck: "false", class: "admin-ciclo-texto", "aria-label": `Ciclo de ${c.nombre}`, value: c.patron.join(" ") });
+    const conSolape = c.tipo !== "turnos";
+    const solape = conSolape ? el("input", { type: "number", min: "0", max: "366", value: String(c.diasSolape), class: "input-corto" }) : null;
+    const msg = el("span", { class: "admin-nota", text: "" });
 
-            const guardar = async () => {
-                const letras = texto.value.toUpperCase().split(/[^A-Z]+/).filter(Boolean).flatMap(t => t.split(""));
-                if (!letras.length || letras.some(l => !LETRAS_CICLO.includes(l))) {
-                    msg.textContent = "Solo se admiten las letras M, T, N, F, P, I y S.";
-                    return;
-                }
-                const dias = Number(solape.value);
-                if (!Number.isInteger(dias) || dias < 0) {
-                    msg.textContent = "Los días de solape deben ser un número entero.";
-                    return;
-                }
-                if (!confirm(`Vas a cambiar el ciclo de ${c.nombre} (${letras.length} días). Se verá reflejado en todos sus calendarios. ¿Continuar?`)) return;
+    const guardar = async () => {
+        const letras = texto.value.toUpperCase().split(/[^A-Z]+/).filter(Boolean).flatMap(t => t.split(""));
+        if (!letras.length || letras.some(l => !LETRAS_CICLO.includes(l))) {
+            msg.textContent = "Solo se admiten las letras M, T, N, F, P, I y S.";
+            return;
+        }
+        const cambios = { patron: letras };
+        if (conSolape) {
+            const dias = Number(solape.value);
+            if (!Number.isInteger(dias) || dias < 0) {
+                msg.textContent = "Los días de solape deben ser un número entero.";
+                return;
+            }
+            cambios.dias_solape = dias;
+        }
+        if (!confirm(`Vas a cambiar el ciclo de ${c.nombre} (${letras.length} días). Se verá reflejado en todos sus calendarios. ¿Continuar?`)) return;
 
-                const { data, error } = await supabaseClient
-                    .from("colectivos")
-                    .update({ patron: letras, dias_solape: dias })
-                    .eq("codigo", c.codigo)
-                    .select();
-                if (error || !data || !data.length) {
-                    console.error(error);
-                    msg.textContent = "No se pudo guardar.";
-                    return;
-                }
-                c.patron = letras;
-                c.diasSolape = dias;
-                texto.value = letras.join(" ");
-                msg.textContent = `Guardado (${letras.length} días de ciclo).`;
-            };
+        const { data, error } = await supabaseClient
+            .from("colectivos")
+            .update(cambios)
+            .eq("codigo", c.codigo)
+            .select();
+        if (error || !data || !data.length) {
+            console.error(error);
+            msg.textContent = "No se pudo guardar.";
+            return;
+        }
+        c.patron = letras;
+        if (conSolape) c.diasSolape = cambios.dias_solape;
+        texto.value = letras.join(" ");
+        msg.textContent = `Guardado (${letras.length} días de ciclo).`;
+    };
 
-            return el("div", { class: "admin-ciclo" },
-                el("strong", { text: `${c.icono} ${c.nombre}` }),
-                texto,
-                el("label", { class: "admin-nota" }, "Días de solape (S) al año: ", solape),
-                el("div", { class: "admin-acciones" }, el("button", { text: "Guardar ciclo", onclick: guardar }), msg)
-            );
-        })
+    return el("div", { class: "admin-ciclo" },
+        el("span", { class: "fila-horas-nombre", text: "🔁 Ciclo" }),
+        texto,
+        conSolape ? el("label", { class: "admin-nota" }, "Días de solape (S) al año: ", solape) : null,
+        el("div", { class: "admin-acciones" }, el("button", { type: "button", text: "Guardar ciclo", onclick: guardar }), msg)
     );
 }
