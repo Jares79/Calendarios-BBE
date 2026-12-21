@@ -389,24 +389,66 @@ function imprimirCalendario(tipo) {
 
 const ICONO_COMPARTIR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
 
-// Menú: dos bloques (Imagen y PDF), cada uno con Guardar · Compartir · Imprimir
+const ICONOS_ACCION = {
+    guardar: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/><polyline points="7 11 12 16 17 11"/><line x1="12" y1="4" x2="12" y2="16"/></svg>',
+    compartir: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><line x1="8.7" y1="10.7" x2="15.3" y2="7.3"/><line x1="8.7" y1="13.3" x2="15.3" y2="16.7"/></svg>',
+    imprimir: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 3 18 3 18 9"/><path d="M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg>'
+};
+const TEXTO_ACCION = { guardar: "Guardar", compartir: "Compartir", imprimir: "Imprimir" };
+
+// Ventana: título, selector Imagen / PDF, vista previa y tres botones grandes (Guardar · Compartir · Imprimir)
 function abrirMenuCompartir(tipo) {
-    const grupo = (formato, titulo) => el("div", { class: "grupo-compartir" },
-        el("h4", { text: titulo }),
-        el("div", { class: "grupo-compartir-botones" },
-            ["guardar", "compartir", "imprimir"].map(a => el("button", {
-                type: "button", class: "btn-secundario", "data-accion": `${formato}-${a}`,
-                text: a === "guardar" ? "Guardar" : a === "compartir" ? "Compartir" : "Imprimir",
+    let formato = "imagen";
+    const titulo = tipo === "anio"
+        ? `Compartir mi año ${anioVista}`
+        : `Compartir ${NOMBRES_MESES[fechaCalendario.getMonth()].toLowerCase()} ${fechaCalendario.getFullYear()}`;
+
+    const previa = el("div", { class: "compartir-previa", "aria-hidden": "true" });
+    const pintarPrevia = () => {
+        let lienzo = null;
+        try { lienzo = lienzoDe(tipo, formato); } catch (e) { console.warn("vista previa:", e); }
+        if (lienzo) { previa.replaceChildren(lienzo); }
+        else previa.replaceChildren(el("span", { class: "admin-nota", text: "Sin vista previa" }));
+    };
+
+    const pestana = (valor, texto) => el("button", {
+        type: "button", role: "tab", class: "compartir-formato" + (valor === formato ? " activo" : ""),
+        "aria-selected": valor === formato ? "true" : "false", "data-formato": valor, text: texto,
+        onclick: (e) => {
+            formato = valor;
+            selector.querySelectorAll(".compartir-formato").forEach(b => {
+                const activo = b.dataset.formato === valor;
+                b.classList.toggle("activo", activo);
+                b.setAttribute("aria-selected", activo ? "true" : "false");
+            });
+            botones.querySelectorAll("button").forEach(b => { b.dataset.accion = `${formato}-${b.dataset.a}`; });
+            pintarPrevia();
+        }
+    });
+    const selector = el("div", { class: "compartir-formatos", role: "tablist", "aria-label": "Formato" },
+        pestana("imagen", "Imagen"), pestana("pdf", "PDF"));
+
+    const botones = el("div", { class: "compartir-acciones" },
+        ["guardar", "compartir", "imprimir"].map(a => {
+            const b = el("button", {
+                type: "button", class: "compartir-accion compartir-" + a, "data-a": a, "data-accion": `${formato}-${a}`,
                 onclick: () => accionCompartir(tipo, formato, a)
-            }))));
+            });
+            b.innerHTML = ICONOS_ACCION[a];
+            b.append(el("span", { text: TEXTO_ACCION[a] }));
+            return b;
+        }));
+
+    const cerrar = el("button", { type: "button", class: "btn-icono compartir-cerrar", "aria-label": "Cerrar", onclick: cerrarModal });
+    cerrar.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
+
     const fondo = abrirModal(
-        el("h3", { text: tipo === "anio" ? "Mi año" : "Este mes" }),
-        grupo("imagen", "Imagen"),
-        grupo("pdf", "PDF"),
-        el("button", { type: "button", class: "btn-secundario", text: "Cerrar", onclick: cerrarModal })
+        el("div", { class: "compartir-cabecera" }, el("h3", { text: titulo }), cerrar),
+        selector, previa, botones
     );
-    fondo.classList.add("modal-centrado");
+    fondo.classList.add("modal-centrado", "modal-compartir");
     fondo.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarModal(); });
+    pintarPrevia();
 }
 
 // Botón pequeño (solo icono) que abre el menú

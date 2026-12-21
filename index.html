@@ -152,27 +152,17 @@
                     <span id="accionesMes" class="acciones-mes"></span>
                 </div>
 
-                <div id="selectorMes" class="selectorMes">
-                    <select id="mesSelector" aria-label="Mes">
-                        <option value="0">Enero</option>
-                        <option value="1">Febrero</option>
-                        <option value="2">Marzo</option>
-                        <option value="3">Abril</option>
-                        <option value="4">Mayo</option>
-                        <option value="5">Junio</option>
-                        <option value="6">Julio</option>
-                        <option value="7">Agosto</option>
-                        <option value="8">Septiembre</option>
-                        <option value="9">Octubre</option>
-                        <option value="10">Noviembre</option>
-                        <option value="11">Diciembre</option>
-                    </select>
-
-                    <select id="anioSelector" aria-label="Año"></select>
-
-                    <div class="accionesMes">
-                        <button type="button" class="btn-secundario" onclick="irAHoy()">Hoy</button>
-                        <button type="button" onclick="aplicarMes()">Ir</button>
+                <div id="selectorMes" class="selectorMes" role="dialog" aria-label="Elegir mes">
+                    <div id="selectorMesUI"></div>
+                    <!-- Compatibilidad: los años se siguen rellenando aquí -->
+                    <div hidden>
+                        <select id="mesSelector" aria-hidden="true" tabindex="-1">
+                            <option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option>
+                            <option value="3">Abril</option><option value="4">Mayo</option><option value="5">Junio</option>
+                            <option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option>
+                            <option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option>
+                        </select>
+                        <select id="anioSelector" aria-hidden="true" tabindex="-1"></select>
                     </div>
                 </div>
 
