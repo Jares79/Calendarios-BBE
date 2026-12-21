@@ -1943,3 +1943,41 @@ body.sin-calendario #btnEditarCalendario { display: none !important; }
 :root[data-tema="oscuro"] .admin-etiqueta.aviso { background: #4a3210; color: #ffcf8a; }
 :root[data-tema="oscuro"] .admin-etiqueta.info { background: #1d3150; color: #a9c8f2; }
 :root[data-tema="oscuro"] .admin-etiqueta.baja { background: #333; color: #bbb; }
+
+/* --- Selector de mes: año con flechas y 12 meses --- */
+.selectorMes { width: min(320px, calc(100% - 24px)); padding: 14px 14px 10px; border-radius: 20px; }
+.sm-cabecera { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.sm-anio { font-family: var(--fuente-titulo); font-size: 1.6rem; font-weight: 700; color: var(--tinta); }
+.sm-flecha { width: 40px; height: 40px; border-radius: 50%; background: var(--superficie-2); color: var(--tinta); font-size: 1.5rem; line-height: 1; padding: 0; box-shadow: none; border: 0; }
+.sm-flecha:disabled { opacity: 0.35; }
+.sm-meses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sm-mes { position: relative; background: var(--superficie-2); color: var(--tinta); border: 0; box-shadow: none; border-radius: 12px; padding: 13px 0; font-size: 1rem; font-weight: 600; }
+.sm-mes:hover { background: var(--linea); }
+.sm-mes.elegido { background: var(--marca); color: var(--marca-fg); }
+.sm-mes.hoy::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--marca); }
+.sm-mes.elegido.hoy::after { background: var(--marca-fg); }
+.sm-hoy { display: block; width: 100%; margin-top: 10px; background: transparent; color: var(--marca); border: 0; box-shadow: none; font-weight: 600; padding: 8px; }
+
+/* --- Ventana de compartir --- */
+.modal-compartir .modal-hoja { text-align: left; max-width: 380px; padding: 18px 16px 16px; }
+.compartir-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.compartir-cabecera h3 { margin: 0; font-size: 1.2rem; }
+.compartir-cerrar { flex: none; }
+.compartir-formatos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--superficie-2); border-radius: 12px; margin-bottom: 12px; }
+.compartir-formato { background: transparent; color: var(--tinta-suave); border: 0; box-shadow: none; border-radius: 9px; padding: 8px; font-weight: 600; }
+.compartir-formato.activo { background: var(--superficie); color: var(--tinta); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.compartir-previa { border: 1px solid var(--linea); border-radius: 12px; padding: 6px; margin-bottom: 14px; background: #fff; display: flex; justify-content: center; max-height: 280px; overflow: hidden; }
+.compartir-previa canvas { width: 100%; height: auto; max-height: 266px; object-fit: contain; display: block; }
+.compartir-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.compartir-accion { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; box-shadow: none; border-radius: 14px; padding: 12px 4px; font-weight: 600; font-size: 0.9rem; }
+.compartir-guardar { background: #e6f1fb; color: #0c447c; }
+.compartir-compartir { background: #e1f5ee; color: #085041; }
+.compartir-imprimir { background: #faeeda; color: #633806; }
+:root[data-tema="oscuro"] .compartir-guardar { background: #0c447c; color: #e6f1fb; }
+:root[data-tema="oscuro"] .compartir-compartir { background: #085041; color: #e1f5ee; }
+:root[data-tema="oscuro"] .compartir-imprimir { background: #633806; color: #faeeda; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) .compartir-guardar { background: #0c447c; color: #e6f1fb; }
+    :root:not([data-tema="claro"]) .compartir-compartir { background: #085041; color: #e1f5ee; }
+    :root:not([data-tema="claro"]) .compartir-imprimir { background: #633806; color: #faeeda; }
+}

@@ -170,12 +170,49 @@ function manejarSwipe() {
     }, 200);
 }
 
-function mostrarSelectorMes() {
-    document.getElementById("mesSelector").value = fechaCalendario.getMonth();
-    document.getElementById("anioSelector").value = fechaCalendario.getFullYear();
+// Ventana para elegir mes: año con flechas y los 12 meses; al tocar un mes se va directamente a él
+const MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+let anioSelectorMes = null;
 
+function pintarSelectorMes() {
+    const ui = document.getElementById("selectorMesUI");
+    if (!ui) return;
+    const anio = anioSelectorMes;
+    const hoy = new Date();
+    const flecha = (texto, etiqueta, destino, desactivada) => el("button", {
+        type: "button", class: "btn-icono sm-flecha", "aria-label": etiqueta, disabled: desactivada,
+        text: texto, onclick: () => { anioSelectorMes = destino; pintarSelectorMes(); }
+    });
+    ui.replaceChildren(
+        el("div", { class: "sm-cabecera" },
+            flecha("‹", "Año anterior", anio - 1, anio <= ANIO_MIN),
+            el("span", { class: "sm-anio", text: String(anio) }),
+            flecha("›", "Año siguiente", anio + 1, anio >= ANIO_MAX)),
+        el("div", { class: "sm-meses" }, MESES_CORTOS.map((nombre, m) => {
+            const elegido = anio === fechaCalendario.getFullYear() && m === fechaCalendario.getMonth();
+            const esHoy = anio === hoy.getFullYear() && m === hoy.getMonth();
+            return el("button", {
+                type: "button", class: "sm-mes" + (elegido ? " elegido" : "") + (esHoy ? " hoy" : ""),
+                "aria-label": `${NOMBRES_MESES[m]} de ${anio}`, "aria-current": elegido ? "date" : null,
+                text: nombre, onclick: () => irAMes(anio, m)
+            });
+        })),
+        el("button", { type: "button", class: "sm-hoy", text: "Volver a hoy", onclick: irAHoy })
+    );
+}
+
+function irAMes(anio, mes) {
+    fechaCalendario = new Date(anio, mes, 1);
+    verMiCalendario();
+    document.getElementById("selectorMes").style.display = "none";
+}
+
+function mostrarSelectorMes() {
     const selector = document.getElementById("selectorMes");
-    selector.style.display = selector.style.display === "block" ? "none" : "block";
+    if (selector.style.display === "block") { selector.style.display = "none"; return; }
+    anioSelectorMes = fechaCalendario.getFullYear();
+    pintarSelectorMes();
+    selector.style.display = "block";
 }
 
 function aplicarMes() {
@@ -279,7 +316,7 @@ document.addEventListener("click", function (event) {
     const selectorMes = document.getElementById("selectorMes");
     const tituloMes = document.getElementById("tituloMes");
     if (selectorMes && selectorMes.style.display === "block") {
-        if (!selectorMes.contains(event.target) && !tituloMes.contains(event.target)) {
+        if (!selectorMes.contains(event.target) && !event.composedPath().includes(selectorMes) && !tituloMes.contains(event.target)) {
             selectorMes.style.display = "none";
         }
     }
