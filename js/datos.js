@@ -3,7 +3,7 @@
 // y utilidades comunes para pintar texto de forma segura.
 
 const ANIO_MIN = 2025;
-const ANIO_MAX = 2035;
+const ANIO_MAX = 2045;
 
 // Categorías en las que se agrupan los colectivos (subgrupos): Personal a turnos y Personal de jornada partida.
 // La categoría se deduce del tipo: los colectivos de turnos van juntos y todo lo demás (correturnos y los
